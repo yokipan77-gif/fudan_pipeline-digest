@@ -1,156 +1,101 @@
-# fudan_pipeline-digest
+# Pipeline Digest · 复旦课堂复习笔记
 
-`v1.0.0` · `Python 3.12+` · `faster-whisper GPU` · `DeepSeek` · [MIT License](LICENSE)
+[![Tests](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml)
+[下载 v2.0.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · [中文使用手册](USAGE.md) · [从 v1 升级](docs/MIGRATION.md) · [English](docs/README.en.md) · [MIT](LICENSE)
 
-> 如果你也在 icourse 上反复拖进度条找「老师刚才那句到底说了啥」——这个项目就是替你干这件事的。
+把你获准处理的 **复旦 icourse 回放、本地音视频或已有字幕**，整理成一份可以搜索、回听和自测的离线笔记。
 
----
+语音识别在你的电脑上运行。你可以用 NVIDIA GPU 加速，也可以用 CPU。默认只摘录原句。需要 AI 归纳时，可以选本机大模型或 DeepSeek 等云端服务。
 
-**fudan_pipeline-digest** 是一条跑在本地的课堂复习流水线：你在浏览器里**本来就有权观看**的课堂录像，丢进来之后，它会自动完成 **GPU 转写 → LLM 分段整理 → 生成离线 HTML 复习页**。  
-不用手动下载、不用复制粘贴字幕，跑完打开 `summary.html`，课程大纲、核心概念、时间戳与自测题都在里面。
+**[下载单文件示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/preview.html)**，用浏览器打开，按 `/` 搜索“权重”，再点时间看上下文。示例是虚构的统计学短课，内容经过人工整理，不含真实课堂或音频。
 
-> [!NOTE]
-> Cookie 和 API Key 只留在你的本机硬盘上；仓库里只有源码，以及下方**虚构内容的界面预览**（不含任何真实师生信息）。
+![离线复习页，左侧按章节导航，右侧阅读本讲要点和关键概念](docs/assets/readme-hero.png)
 
----
-
-## 核心能力 · Highlights
-
-- **省复习时间** — 2–3 小时的课，输出带时间戳的结构化复习笔记，不用从头拖进度条
-- **本地 GPU 转写** — `faster-whisper` `large-v3`，显存充足时比纯 CPU 快一个数量级
-- **断点续跑不白费** — DeepSeek Map-Reduce 分段总结，中途中断可从 `section_notes.json` 直接续跑
-- **离线即开即用** — 深色主题 `summary.html` 复习报告，浏览器双击即可阅读，无需联网
-
-适合：想系统复习、快速定位知识点、批量整理一门课所有回放的同学。  
-不适合：没有合法访问权限的录像——请勿用于越权场景。
-
----
-
-## 报告预览 · Preview
-
-合成样例（`render_html` 真实输出样式，内容为虚构）：
-
-| 概览与学习目标 | 时间轴与章节大纲 |
-| :---: | :---: |
-| ![Header & objective](docs/assets/readme-hero.png) | ![Outline timeline](docs/assets/readme-outline.png) |
+想判断本机 AI 能做到什么，直接对照同一份输入的 [Qwen3 4B 实跑笔记](docs/showcase/qwen3-4b.md) 和 [17 条原文](src/sample/transcript.json)。[下载实跑 HTML](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/qwen3-4b.html) 可点击时间核对出处。[测试记录](TEST.md) 说明了运行参数及限度。
 
 <details>
-<summary>展开查看完整滚动预览（GIF）</summary>
-<p align="center">
-  <img src="docs/assets/readme-scroll.gif" width="780" alt="Synthetic report scroll preview" />
+<summary>看搜索结果和手机自测界面</summary>
+
+<p>
+  <img width="74%" src="docs/assets/readme-search.png" alt="深色模式的原文检索">
+  <img width="22%" src="docs/assets/readme-quiz.png" alt="手机端展开答案并记录复习进度">
 </p>
+
+[示例 Markdown](docs/showcase/preview.md) · [示例转写](src/sample/transcript.json) · [示例笔记](src/sample/summary.json)
 </details>
 
-本地也可直接打开示例报告 → [docs/showcase/preview.html](./docs/showcase/preview.html)
+## 第一次用
 
----
-
-## 流水线架构 · Architecture
-
-```mermaid
-flowchart LR
-  Chrome["Chrome (CDP 9222)"] -->|"签名 URL + Cookies"| DL["音频下载<br/>ffmpeg"]
-  DL --> Whisper["本地 GPU 转写<br/>faster-whisper large-v3"]
-  Whisper --> LLM["分段总结与归约<br/>DeepSeek / OpenAI 兼容 API"]
-  LLM --> HTML["离线复习页<br/>summary.html"]
-```
-
-各模块职责与设计取舍 → [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-
-环境要求：**Python 3.12+** · **ffmpeg 8+** · **NVIDIA GPU（推荐）** · **DeepSeek 或兼容 API**
-
----
-
-## 快速上手 · Quick Start
-
-### 1. 安装依赖与配置
+**只想看看效果**，下载上面的 HTML 就够了。也可以用 Python 3.10+ 从源码生成示例，不需要安装其他包、登录校园网或设置密钥。
 
 ```bash
 git clone https://github.com/yokipan77-gif/fudan_pipeline-digest.git
 cd fudan_pipeline-digest
-pip install -r requirements.txt
-cp config.example.json config.json   # 填好 deepseek_api_key 和 ffmpeg_path
+python -m src.pipeline --demo --open
 ```
 
-### 2. 运行前检查（每次都要确认）
+**Windows 桌面版**　安装带 Tk 的 Python 后，[下载并解压源码](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/tags/v2.0.0.zip)。双击 `start.cmd` 就能看示例、导入字幕。要处理视频，先双击 `install.cmd` 选择普通版或 NVIDIA 运行库，再打开 `start.cmd`。安装脚本只在项目目录创建或使用 `.venv`。
 
-1. 已连上校园 VPN，浏览器能正常打开 icourse
-2. **关闭 Clash 等系统代理** — 开启代理时 CDP 连接经常失败
-3. Chrome 已登录 icourse，并以远程调试端口 `9222` 启动
-
-### 3. 处理课程录像
-
-处理单节课：
+**命令行**　推荐 Python 3.12。在项目根目录执行以下命令。终端没有激活虚拟环境时，用虚拟环境内的 Python 运行后续命令。
 
 ```bash
-python -m src.pipeline "https://icourse.fudan.edu.cn/livingroom?course_id=COURSE_ID&sub_id=SUB_ID"
+python -m venv .venv
+# Windows PowerShell 使用 .\.venv\Scripts\Activate.ps1
+# macOS / Linux 使用 source .venv/bin/activate
+python -m pip install ".[asr,browser]"
+python -m src.pipeline --doctor
 ```
 
-整门课批量处理：
+要在 NVIDIA 显卡上转写，若缺少 CUDA 12 的 cuBLAS 和 cuDNN 9，可在同一环境安装 `python -m pip install ".[cuda]"`。[GPU 环境与排错](USAGE.md#gpu)
+
+## 选一条输入
 
 ```bash
-python -m src.pipeline --course-id COURSE_ID --all
+# 已有字幕，跳过下载和语音识别
+python -m src.pipeline --input "lecture.srt" --open
+
+# 本地视频，先用较小的语音模型试跑
+python -m src.pipeline --input "lecture.mp4" --model small --open
+
+# 复旦 icourse，换成你有权访问的实际回放链接
+python -m src.pipeline "https://icourse.fudan.edu.cn/livingroom?course_id=COURSE_ID&sub_id=SUB_ID" --open
 ```
 
-生成报告位于：`output/<课程名>/<节次名>/summary.html`
+icourse 首次处理会打开专用浏览器窗口，请在其中正常登录并确认可以播放。按学校要求连接校园网或 VPN。**无需导出 Cookie、启动调试端口或另装代理。** 非 icourse 站点支持获准下载的 HTTPS 文件直链，普通网页、受保护的流媒体和播放列表不在支持范围内。
 
-中途中断后断点续跑：
+## 选择总结方式
+
+| 参数 | 结果 | 文本会去哪里 |
+| --- | --- | --- |
+| `--mode extractive`（默认） | 分段摘录原句，适合快速定位和原文填空 | 只在本机 |
+| `--mode transcript` | 逐字稿、字幕和搜索页 | 只在本机 |
+| `--mode local` | 用本机服务生成提要、概念和自测题 | 仅连接配置的回环地址 |
+| `--mode ai` | 调用 DeepSeek 或兼容 API | 转写文本和分段笔记会发送给配置的服务商，可能计费 |
+
+例如，已在本机启动 Ollama 并准备好 `qwen3:4b`，可直接拿示例转写试一下真实的 AI 输出。
 
 ```bash
-python -m src.pipeline "..." --skip-cookies --skip-download --skip-transcribe
+python -m src.pipeline --input src/sample/transcript.json --title "辛普森悖论" --mode local --open
 ```
 
-更多参数说明 → [USAGE.md](./USAGE.md) · 分模块排查 → [TEST.md](./TEST.md) · 辅助诊断脚本位于 [`scripts/`](./scripts/)
+[本机模型和云端 API 配置](USAGE.md#models) · [用法与数据流](docs/ARCHITECTURE.md)
 
----
+## 一节课跑完后
 
-## 常见问题 · FAQ
+打开终端最后打印的 `summary.html`。双击 HTML 即可阅读，保留同目录的 `audio.opus` 或 `audio.wav` 就能点时间回听。另有 `summary.md`、`transcript.txt`、`.srt`、`.vtt` 和 JSON，方便继续编辑或导入其他工具。
 
-<details>
-<summary><strong>Q：CDP 连不上 / 拿不到签名 URL</strong></summary>
+- **找原话**　按 `/` 搜索。章节时间来自转写，`≈` 表示相关原句的建议位置。转写和 AI 总结都可能出错，重要结论请回听。
+- **中断后继续**　重复原命令。程序核对音轨、模型、转写内容和提示词，复用匹配的进度。已有笔记目录也可以用 `--resume` 离线继续。
+- **整理一整门课**　用 `--course-id COURSE_ID --list` 查看目录，再用 `--course-id COURSE_ID --all --limit 2` 先试两节。`index.html` 可以查找章节，`batch.json` 记录失败项。
+- **跨课找一句话**　用 `--library "笔记上级目录"` 创建离线全文索引。输入关键词，点选原句即可跳到对应节次和时间。这个文件包含多节课的全文，请妥善保管。
+- **升级旧笔记**　`python -m src.pipeline --migrate "旧版单节目录"` 会在新目录生成复习页，保留原件。[v2 的默认行为变化](docs/MIGRATION.md)
 
-八成是 Clash 等系统代理还在运行。关闭系统代理，在 Chrome 中打开 livingroom 页面并保持播放，再重试一次。
-</details>
+## 使用边界
 
-<details>
-<summary><strong>Q：ffmpeg 报 403</strong></summary>
+只处理你获准下载、转写和整理的内容。能观看课程不一定意味着可以外发转写或公开笔记。云端总结前请确认有相应许可。本机模型服务是否继续向外转发数据，取决于该服务的配置。
 
-签名 URL 已过期（有效期约 30 分钟）。去掉 `--skip-download`，重新运行下载步骤即可。
-</details>
+请勿上传登录信息、密钥、真实课程、生成的报告或缓存。遇到问题，用虚构数据复现后再[提交 Issue](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new/choose)。本项目为个人开源工具，与学校及相关平台无隶属关系。
 
-<details>
-<summary><strong>Q：Whisper 模型下载很慢</strong></summary>
+[版本记录](CHANGELOG.md) · [验证与已知限制](TEST.md) · [参与开发](CONTRIBUTING.md) · [隐私与安全](SECURITY.md)
 
-首次运行需下载约 3 GB 的 `large-v3` 模型权重。下载完成后会缓存在本地 `cache/` 目录，后续运行无需重复下载。
-</details>
-
-<details>
-<summary><strong>Q：DeepSeek 总结跑一半卡住，终端几分钟无输出</strong></summary>
-
-通常处于 reduce 汇总阶段，属正常现象。若真发生超时直接重跑即可——已完成的片段保存在 `section_notes.json` 中不会丢失。
-</details>
-
-<details>
-<summary><strong>Q：GPU 没在工作，CPU 转写非常慢</strong></summary>
-
-请检查 `config.json` 中 `whisper_device` 是否为 `cuda`，并确认本机 CUDA 驱动与 PyTorch/CTranslate2 环境正常。
-</details>
-
-<details>
-<summary><strong>Q：预览页控制台提示 <code>favicon.ico</code> 404</strong></summary>
-
-并非 bug。浏览器会自动请求站点图标，离线目录里不含该文件，不影响 `preview.html` / `summary.html` 正常浏览。
-</details>
-
----
-
-## 隐私与合规
-
-请仅处理你有合法访问权限的课程录像，并遵守学校平台使用规定。  
-切勿将 `config.json`、`cookies/`、`output/`、`cache/` 提交到 Git。
-
----
-
-## License
-
-本项目基于 [MIT License](./LICENSE) 开源。开发者：**复旦yoki**。
+作者 **复旦yoki** · [MIT License](LICENSE)

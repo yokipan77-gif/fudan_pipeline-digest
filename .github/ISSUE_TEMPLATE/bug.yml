@@ -1,0 +1,43 @@
+name: 反馈问题
+description: 提供脱敏复现步骤，帮助定位安装、转写、总结或阅读问题。
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请用虚构输入复现。不要附上真实课程信息、录音、字幕、签名链接、Cookie、API 密钥、完整日志或本机私人路径。
+  - type: dropdown
+    id: phase
+    attributes:
+      label: 出现问题的步骤
+      options:
+        - 安装或环境检查
+        - icourse 专用窗口
+        - 本地文件或 HTTPS 媒体
+        - GPU 或 CPU 识别
+        - 摘录或 AI 总结
+        - 报告或跨课检索
+        - 批处理或恢复
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 版本和环境
+      description: 项目版本、系统、Python、CPU 或 GPU 型号，必要时注明浏览器和模型名。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 能否用内置示例复现？请用占位符替换原始 URL、文件名和个人信息。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 预期结果与实际表现
+      description: 只粘贴经过脱敏的必要报错行。
+    validations:
+      required: true

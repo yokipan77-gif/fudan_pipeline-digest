@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, upgrade/v2]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -35,13 +35,14 @@ jobs:
         run: python -m pip install ".[dev]" numpy
       - name: Lint
         run: |
-          python -m ruff check src tests
-          python -m ruff format --check src tests
+          python -m ruff check src tests scripts
+          python -m ruff format --check src tests scripts
       - name: Unit tests
         run: python -m pytest -q --ignore=tests/test_browser.py
       - name: Build and run installed wheel
         run: |
           python -m build
+          python -m scripts.validate_release --wheel dist
           python -m pip install --force-reinstall --no-deps --no-index --find-links dist fudan-pipeline-digest
           fudan-digest --demo --output-dir output/wheel-test
 
@@ -61,3 +62,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Test local reports and simulated icourse pages
         run: python -m pytest -q tests/test_browser.py
+      - name: Search across 36,000 synthetic captions
+        run: python -m scripts.scale_check
