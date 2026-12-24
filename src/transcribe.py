@@ -1,377 +1,241 @@
-"""Wrap faster-whisper with GPU-first / CPU-fallback init logic.
+"""Bounded-memory faster-whisper ASR with resumable, silence-aligned blocks."""
 
-We re-implement (rather than shell out to bilibili-summarizer's transcribe.py)
-because we want JSON output with full segment metadata for downstream
-chunking by the summarizer.
-"""
 from __future__ import annotations
 
-import concurrent.futures
-import json
+import hashlib
 import os
 import sys
-import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterable
+from typing import BinaryIO
 
+from .common import DigestError, cached, fingerprint, log, timestamp, write_json
 from .config import Config, load_config
+from .download import pcm_stream
+from .transcript import export_transcript, normalize
 
-# CTranslate2 (used by faster-whisper) loads CUDA DLLs at module import.
-# Add the nvidia wheel's DLLs to PATH up-front so GPU init succeeds.
-_nvidia_base = Path(sys.executable).parent / "Lib" / "site-packages" / "nvidia"
-for _lib in ("cublas", "cudnn"):
-    _bin = _nvidia_base / _lib / "bin"
-    if _bin.is_dir():
-        os.environ["PATH"] = str(_bin) + os.pathsep + os.environ.get("PATH", "")
-
-# Default to the CN mirror — huggingface.co is unreachable from mainland networks
-# without an HTTP proxy, which the user explicitly turns OFF to access Fudan
-# internal sites. The mirror is read-only but serves identical files.
-# A user can override by setting HF_ENDPOINT in their environment.
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
-
-# Enable hf_transfer (a Rust-implemented parallel downloader) when available.
-# Without this huggingface_hub does a single-connection GET which the CN mirror
-# rate-limits to ~150 kB/s; hf_transfer fan-outs to ~20-100 MB/s on the same link.
-try:
-    import hf_transfer  # noqa: F401  -- presence check
-    os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
-except ImportError:
-    pass
+RATE = 16000
 
 
-# Map of faster-whisper model identifiers to the canonical HF repo. We use this
-# to:
-#   (1) detect whether the model is fully present in the HF cache;
-#   (2) pre-download via huggingface_hub with retries (more robust than letting
-#       ctranslate2 reach for missing files at runtime, where it just errors).
-_MODEL_REPOS = {
-    "tiny":     "Systran/faster-whisper-tiny",
-    "base":     "Systran/faster-whisper-base",
-    "small":    "Systran/faster-whisper-small",
-    "medium":   "Systran/faster-whisper-medium",
-    "large-v1": "Systran/faster-whisper-large-v1",
-    "large-v2": "Systran/faster-whisper-large-v2",
-    "large-v3": "Systran/faster-whisper-large-v3",
-}
-
-
-# Files we need from a Systran/faster-whisper-* repo. (No more, no less — the
-# repos also ship a README we don't care about, and we skip git LFS metadata.)
-_WHISPER_REPO_FILES = (
-    "config.json",
-    "preprocessor_config.json",
-    "tokenizer.json",
-    "vocabulary.json",
-    "model.bin",
-)
-
-
-def _resilient_session() -> "requests.Session":
-    """A requests.Session that survives flaky TLS handshakes to hf-mirror.com.
-
-    - trust_env=False so Clash (if accidentally left on) cannot hijack traffic.
-    - urllib3 Retry with connect=8 retries kicks in on TLS handshake timeouts,
-      which huggingface_hub's underlying httpx does not retry by default.
-    """
-    import requests
-    from requests.adapters import HTTPAdapter
-    from urllib3.util.retry import Retry
-
-    retry = Retry(
-        total=8,
-        connect=8,
-        read=4,
-        backoff_factor=1.5,            # 0, 1.5, 3, 6, 12, 24, 30, 30 s
-        status_forcelist=(500, 502, 503, 504),
-        respect_retry_after_header=True,
-        allowed_methods=frozenset(["GET", "HEAD"]),
-    )
-    adapter = HTTPAdapter(max_retries=retry, pool_maxsize=8)
-    s = requests.Session()
-    s.trust_env = False
-    s.mount("https://", adapter)
-    s.mount("http://", adapter)
-    s.headers.update({
-        "User-Agent": "fudan-icourse-summarizer/1.0 (+python-requests)",
-        "Accept": "*/*",
-    })
-    return s
-
-
-def _file_size_via_head(session, url: str) -> tuple[int, bool]:
-    """Return (Content-Length, supports_range). (0, False) on failure."""
-    import requests
-    try:
-        h = session.head(url, allow_redirects=True, timeout=30)
-        if h.status_code != 200:
-            return 0, False
-        total = int(h.headers.get("Content-Length", 0) or 0)
-        accept_ranges = h.headers.get("Accept-Ranges", "").lower()
-        return total, accept_ranges == "bytes" and total > 0
-    except requests.RequestException:
-        return 0, False
-
-
-def _download_single_stream(session, url: str, target: Path) -> None:
-    """Single-connection streaming download with resume + retry.
-    Used for small files (config.json etc.) and as a fallback for big files
-    when the server doesn't support Range.
-    """
-    import requests
-
-    expected, _ = _file_size_via_head(session, url)
-    if target.exists() and expected and target.stat().st_size == expected:
-        print(f"[whisper] cached: {target.name} ({expected/1024/1024:.2f} MB)", flush=True)
+def prepare_cuda() -> None:
+    """Make CUDA wheel DLLs visible in both venv and standard Windows layouts."""
+    if sys.platform != "win32":
         return
-
-    for attempt in range(6):
-        resume_from = target.stat().st_size if target.exists() else 0
-        headers = {"Range": f"bytes={resume_from}-"} if resume_from > 0 else {}
-        try:
-            with session.get(url, headers=headers, stream=True, allow_redirects=True,
-                             timeout=(60, 600)) as r:
-                if r.status_code == 416:
-                    return
-                if r.status_code not in (200, 206):
-                    raise RuntimeError(f"HTTP {r.status_code} for {url}")
-                total_rem = int(r.headers.get("Content-Length", 0) or 0)
-                total = total_rem + resume_from
-                mode = "ab" if resume_from > 0 else "wb"
-                written = resume_from
-                start = time.monotonic()
-                with target.open(mode) as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        if not chunk:
-                            continue
-                        f.write(chunk)
-                        written += len(chunk)
-            elapsed = max(time.monotonic() - start, 0.001)
-            print(f"[whisper] done {target.name}: {written/1024/1024:.2f} MB "
-                  f"in {elapsed:.1f}s ({(written-resume_from)/1024/1024/elapsed:.2f} MB/s)",
-                  flush=True)
-            return
-        except (requests.ConnectionError, requests.Timeout,
-                requests.exceptions.ChunkedEncodingError, OSError) as e:
-            wait = min(2 ** attempt + 1, 30)
-            print(f"[whisper] {target.name}: {type(e).__name__} — retry {attempt+1}/6 in {wait}s",
-                  flush=True)
-            time.sleep(wait)
-    raise RuntimeError(f"download of {url} failed after 6 attempts")
+    paths = []
+    for root in sys.path:
+        if not root or not Path(root).is_absolute() or Path(root).name != "site-packages":
+            continue
+        for lib in ("cublas", "cudnn", "cuda_runtime"):
+            folder = Path(root) / "nvidia" / lib / "bin"
+            if folder.is_dir() and str(folder) not in os.get_exec_path():
+                paths.append(str(folder))
+    if paths:
+        os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
 
 
-def _download_chunk_with_retry(session, url: str, start: int, end: int,
-                                fileobj_open, written_counter, lock) -> None:
-    """Download bytes [start..end] inclusive into the pre-allocated file via
-    a Range request. Retries internally on connection errors.
+def missing_cuda_libraries() -> list[str]:
+    """Win32 CUDA libraries have to be discoverable before the first CT2 inference."""
+    if sys.platform != "win32":
+        return []
+    from ctypes.util import find_library
 
-    `fileobj_open()` returns an open file in `r+b` mode (closed by caller).
-    """
-    import requests
-
-    total_for_chunk = end - start + 1
-    bytes_done = 0  # within this chunk
-
-    for attempt in range(8):
-        try:
-            headers = {"Range": f"bytes={start + bytes_done}-{end}"}
-            with session.get(url, headers=headers, stream=True, allow_redirects=True,
-                             timeout=(60, 600)) as r:
-                if r.status_code not in (200, 206):
-                    raise RuntimeError(f"HTTP {r.status_code}")
-                f = fileobj_open()
-                try:
-                    f.seek(start + bytes_done)
-                    for block in r.iter_content(chunk_size=256 * 1024):
-                        if not block:
-                            continue
-                        f.write(block)
-                        bytes_done += len(block)
-                        with lock:
-                            written_counter[0] += len(block)
-                        if bytes_done >= total_for_chunk:
-                            break
-                finally:
-                    f.close()
-            return
-        except (requests.ConnectionError, requests.Timeout,
-                requests.exceptions.ChunkedEncodingError, OSError) as e:
-            wait = min(2 ** attempt, 20)
-            # Don't print every retry from every thread — too noisy. Only first few.
-            if attempt < 2:
-                print(f"[whisper]   chunk {start//(1<<20)}MB: {type(e).__name__}, "
-                      f"retry {attempt+1}/8 in {wait}s ({bytes_done}/{total_for_chunk} done)",
-                      flush=True)
-            time.sleep(wait)
-    raise RuntimeError(f"chunk {start}-{end} failed after 8 attempts")
+    prepare_cuda()
+    return [lib for lib in ("cublas64_12", "cudnn64_9") if not find_library(lib)]
 
 
-def _download_file_parallel(session, url: str, target: Path,
-                             num_threads: int = 16,
-                             min_size_for_parallel: int = 64 << 20) -> None:
-    """Multi-connection Range download. Falls back to single-stream if the
-    server doesn't advertise Range support or the file is small.
+def select_device(requested: str, count: int) -> str:
+    if requested == "cpu":
+        return "cpu"
+    if not count:
+        if requested == "cuda":
+            raise DigestError("未检测到 CUDA 设备，请检查驱动或使用 --device cpu。")
+        return "cpu"
+    missing = missing_cuda_libraries()
+    if missing:
+        notice = "找不到 " + "、".join(missing) + '，请安装 ".[cuda]" 并重新启动。'
+        if requested == "cuda":
+            raise DigestError(notice)
+        log(f"[转写] {notice} 本次 auto 使用 CPU。")
+        return "cpu"
+    return "cuda"
 
-    Beats hf-mirror.com's per-connection rate limit by stacking N connections.
-    """
-    total, supports_range = _file_size_via_head(session, url)
 
-    # Small files / no Range support → simple single stream.
-    if not supports_range or total < min_size_for_parallel:
-        _download_single_stream(session, url, target)
-        return
-
-    # If the final file already exists at the right size, skip.
-    if target.exists() and target.stat().st_size == total:
-        print(f"[whisper] cached: {target.name} ({total/1024/1024:.0f} MB)", flush=True)
-        return
-
-    # If we have a half-written final file from an old single-stream attempt,
-    # toss it — we can't resume into it cleanly with the parallel layout.
-    if target.exists() and target.stat().st_size != total:
-        print(f"[whisper] discarding partial {target.name} "
-              f"({target.stat().st_size/1024/1024:.0f}/{total/1024/1024:.0f} MB) "
-              f"before parallel download", flush=True)
-        target.unlink()
-
-    partial = target.with_suffix(target.suffix + ".part")
-    if partial.exists():
-        partial.unlink()
-
-    # Pre-allocate the full file (sparse on NTFS — instant).
-    with partial.open("wb") as f:
-        f.seek(total - 1)
-        f.write(b"\0")
-
-    # Carve into N roughly-equal byte ranges.
-    chunk_bytes = (total + num_threads - 1) // num_threads
-    ranges = []
-    for i in range(num_threads):
-        s = i * chunk_bytes
-        e = min(s + chunk_bytes, total) - 1
-        if s <= e:
-            ranges.append((s, e))
-
-    written = [0]  # mutable counter shared across threads
-    lock = threading.Lock()
-    file_lock = threading.Lock()  # serialize file opens (cheap)
-
-    def open_file():
-        # Each thread opens its own r+b handle; Windows allows multiple writers
-        # at different offsets as long as we don't share the handle.
-        return partial.open("r+b")
-
-    print(
-        f"[whisper] parallel download: {total/1024/1024:.0f} MB across "
-        f"{len(ranges)} connections → {target.name}",
-        flush=True,
-    )
-    start_time = time.monotonic()
-
-    stop_progress = threading.Event()
-
-    def progress_thread():
-        last_w = 0
-        last_t = time.monotonic()
-        while not stop_progress.is_set():
-            time.sleep(2.0)
-            with lock:
-                w = written[0]
-            now = time.monotonic()
-            inst_rate = (w - last_w) / 1024 / 1024 / max(now - last_t, 0.001)
-            avg_rate = w / 1024 / 1024 / max(now - start_time, 0.001)
-            pct = w / total * 100
-            print(
-                f"[whisper]   {target.name}: {w/1024/1024:7.0f} / {total/1024/1024:.0f} MB "
-                f"({pct:5.1f}%, now {inst_rate:5.2f} MB/s, avg {avg_rate:5.2f} MB/s)",
-                flush=True,
+def resolve_model(cfg: Config) -> str:
+    model = cfg["whisper_model"]
+    local = cfg.path(model)
+    if local.is_dir():
+        if not (local / "model.bin").is_file() or not (local / "tokenizer.json").is_file():
+            raise DigestError(
+                "本地模型缺少 model.bin 或 tokenizer.json，请指定完整的 CTranslate2 模型目录。"
             )
-            last_w, last_t = w, now
-
-    pt = threading.Thread(target=progress_thread, daemon=True)
-    pt.start()
-
-    try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=num_threads) as executor:
-            futures = [
-                executor.submit(_download_chunk_with_retry, session, url, s, e,
-                                open_file, written, lock)
-                for (s, e) in ranges
-            ]
-            # Raise any worker exception ASAP.
-            for fut in concurrent.futures.as_completed(futures):
-                fut.result()
-    finally:
-        stop_progress.set()
-        pt.join(timeout=3)
-
-    elapsed = max(time.monotonic() - start_time, 0.001)
-    print(
-        f"[whisper] done {target.name}: {total/1024/1024:.0f} MB in {elapsed:.0f}s "
-        f"(avg {total/1024/1024/elapsed:.2f} MB/s across {len(ranges)} threads)",
-        flush=True,
-    )
-
-    partial.replace(target)
+        return str(local)
+    if Path(model).is_absolute() or model.startswith((".", "~")):
+        raise DigestError("本地 Whisper 模型目录不存在。")
+    # v1 stored the unpacked snapshots here.
+    legacy = cfg.cache_dir / "whisper-models" / f"Systran--faster-whisper-{model}"
+    if all((legacy / name).is_file() for name in ("model.bin", "config.json", "tokenizer.json")):
+        return str(legacy)
+    return model
 
 
-def _ensure_whisper_model(model_size: str) -> str:
-    """Return a local path to a fully-downloaded faster-whisper model.
-
-    Bypasses huggingface_hub.snapshot_download (which uses httpx and does NOT
-    retry TLS handshake timeouts) in favor of a urllib3 Retry-based downloader
-    that handles the flaky TLS we see hitting hf-mirror.com from CN networks.
-
-    Files land in `cache/whisper-models/<repo-slug>/` and that path is passed
-    to WhisperModel directly.
-    """
-    if model_size not in _MODEL_REPOS:
-        # Some users may already pass a local path or HF repo id; trust them.
-        return model_size
-
-    repo_id = _MODEL_REPOS[model_size]
-    cfg = load_config()
-    local_dir = cfg.cache_dir / "whisper-models" / repo_id.replace("/", "--")
-    local_dir.mkdir(parents=True, exist_ok=True)
-
-    endpoint = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
-    print(f"[whisper] downloading {repo_id} from {endpoint}", flush=True)
-    print(f"[whisper] local dir: {local_dir}", flush=True)
-
-    session = _resilient_session()
-    for filename in _WHISPER_REPO_FILES:
-        url = f"{endpoint}/{repo_id}/resolve/main/{filename}"
-        target = local_dir / filename
-        # Big files (model.bin) get N-way parallel Range download to beat
-        # hf-mirror.com's per-connection rate cap; small files single-stream.
-        _download_file_parallel(session, url, target, num_threads=16)
-
-    model_bin = local_dir / "model.bin"
-    if not model_bin.exists() or model_bin.stat().st_size < 1_000_000:
-        raise RuntimeError(
-            f"model.bin missing or suspiciously small at {model_bin}; "
-            f"delete {local_dir} and retry"
+def asr_settings(cfg: Config) -> dict:
+    model = resolve_model(cfg)
+    settings = {
+        name: cfg[name]
+        for name in (
+            "whisper_device",
+            "whisper_compute_type",
+            "whisper_language",
+            "whisper_hotwords",
+            "word_timestamps",
+            "whisper_batch_size",
+            "whisper_block_seconds",
         )
-    return str(local_dir)
+    }
+    settings.update({"model": model, "version": 3})
+    if Path(model).is_dir():
+        settings["files"] = {
+            file.name: [file.stat().st_size, file.stat().st_mtime_ns]
+            for file in Path(model).iterdir()
+            if file.is_file() and file.suffix in (".bin", ".json", ".txt")
+        }
+    return settings
 
 
-def _gpu_status() -> str:
-    """Best-effort one-liner of GPU name + free VRAM. Returns '' if unavailable."""
-    try:
-        import subprocess as _sp
-        out = _sp.check_output(
-            ["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu",
-             "--format=csv,noheader,nounits"],
-            stderr=_sp.DEVNULL, timeout=5,
-        ).decode().strip().splitlines()
-        if not out:
-            return ""
-        # First GPU only (assume primary).
-        name, used, total, util = [x.strip() for x in out[0].split(",")]
-        return f"{name} · {used}/{total} MiB · util {util}%"
-    except Exception:
-        return ""
+def split_pcm(stream: BinaryIO, block_seconds: int) -> Iterator[tuple[int, bytes]]:
+    """Cut near a quiet 100 ms frame at the end of each block. No gaps or padding."""
+    import numpy as np
+
+    size = RATE * block_seconds * 2
+    carry = b""
+    offset = 0
+    while True:
+        # Read one sample past the boundary. Avoid splitting an exactly-sized
+        # last block and turning a quiet cut near its end into a tiny tail.
+        data = carry + stream.read(size + 2 - len(carry))
+        if not data:
+            break
+        if len(data) % 2:
+            raise DigestError("PCM 数据不完整。")
+        cut = len(data)
+        if cut > size:
+            cut = size
+            frame = RATE // 10
+            tail = np.frombuffer(data, dtype="<i2", count=cut // 2)[-5 * RATE :].reshape(-1, frame)
+            energy = np.square(tail.astype("float32")).mean(axis=1)
+            cut -= (len(energy) - int(energy.argmin())) * frame * 2 - frame
+        yield offset, data[:cut]
+        carry = data[cut:]
+        offset += cut // 2
+
+
+class Engine:
+    """One lazily loaded model for a homogeneous batch. Explicit CUDA never runs on CPU."""
+
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+        self.pipeline = None
+        self.device = cfg["whisper_device"]
+        self.compute = cfg["whisper_compute_type"]
+        self.batch = cfg["whisper_batch_size"]
+
+    def _load(self) -> None:
+        prepare_cuda()
+        if self.cfg.get("hf_endpoint"):
+            os.environ.setdefault("HF_ENDPOINT", self.cfg["hf_endpoint"])
+        try:
+            import ctranslate2
+            from faster_whisper import BatchedInferencePipeline, WhisperModel
+            from faster_whisper.utils import download_model
+        except (ImportError, OSError):
+            raise DigestError('缺少语音依赖，请运行 python -m pip install ".[asr]"。') from None
+        if self.device != "cpu":
+            try:
+                count = ctranslate2.get_cuda_device_count()
+            except RuntimeError:
+                count = 0
+            self.device = select_device(self.device, count)
+        if self.compute == "auto":
+            self.compute = "float16" if self.device == "cuda" else "int8"
+        if self.device == "cpu" and self.compute in ("float16", "int8_float16"):
+            raise DigestError("CPU 请使用 --compute-type int8 或 auto。")
+        model = resolve_model(self.cfg)
+        if not Path(model).is_dir():
+            # Prefer previously downloaded snapshots, including the standard HF cache.
+            root = str(self.cfg.cache_dir / "huggingface")
+            for cache in (root, None):
+                try:
+                    local = download_model(model, cache_dir=cache, local_files_only=True)
+                    if (Path(local) / "model.bin").is_file() and (
+                        Path(local) / "tokenizer.json"
+                    ).is_file():
+                        model = local
+                        break
+                except (ValueError, OSError, RuntimeError):
+                    continue
+            else:
+                if self.cfg["local_files_only"]:
+                    raise DigestError("本机未找到该模型。请传入已下载的 --model 目录或允许首次下载。")
+                log("[转写] 获取 Whisper 模型，首次运行可能需要几分钟…")
+                try:
+                    model = download_model(model, cache_dir=root)
+                except Exception:
+                    raise DigestError("模型下载失败，请检查模型名称、网络或指定本机模型目录。") from None
+        log(
+            f"[转写] {Path(self.cfg['whisper_model']).name} · {self.device} / {self.compute} · batch {self.batch}"
+        )
+        model_obj = WhisperModel(
+            model, device=self.device, compute_type=self.compute, local_files_only=True
+        )
+        self.pipeline = BatchedInferencePipeline(model=model_obj)
+
+    def recognize(self, pcm: bytes, language: str | None) -> dict:
+        try:
+            import numpy as np
+        except ImportError:
+            raise DigestError('缺少语音依赖，请运行 python -m pip install ".[asr]"。') from None
+        audio = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
+        while True:
+            try:
+                if self.pipeline is None:
+                    self._load()
+                iterator, info = self.pipeline.transcribe(
+                    audio,
+                    language=language,
+                    beam_size=5,
+                    vad_filter=True,
+                    batch_size=self.batch,
+                    without_timestamps=False,
+                    word_timestamps=self.cfg["word_timestamps"],
+                    hotwords=self.cfg["whisper_hotwords"] or None,
+                )
+                segments = []
+                for seg in iterator:
+                    start = max(0.0, round(seg.start, 3))
+                    end = min(round(seg.end, 3), len(audio) / RATE)
+                    if seg.text.strip() and end > start:
+                        segments.append({"start": start, "end": end, "text": seg.text.strip()})
+                return {
+                    "language": info.language,
+                    "segments": segments,
+                    "device": self.device,
+                    "compute_type": self.compute,
+                    "batch_size": self.batch,
+                }
+            except (RuntimeError, ValueError, OSError) as exc:
+                desc = str(exc).lower()
+                oom = any(s in desc for s in ("out of memory", "alloc_failed", "failed to allocate"))
+                if self.device == "cuda" and oom and self.batch > 1 and self.pipeline is not None:
+                    self.batch = max(1, self.batch // 2)
+                    log(f"[转写] 显存不足，仅重试当前块，batch 降至 {self.batch}。")
+                    continue
+                if self.device == "cuda":
+                    raise DigestError(
+                        "GPU 转写失败。检查 CUDA、cuDNN 和显存，"
+                        "或显式使用 --device cpu --compute-type int8。"
+                    ) from None
+                raise DigestError("转写失败。请检查模型格式、语言、计算精度和可用内存。") from None
 
 
 def transcribe_audio(
@@ -379,145 +243,73 @@ def transcribe_audio(
     *,
     cfg: Config | None = None,
     output_dir: Path | None = None,
-    language: str | None = None,
-    model_size: str | None = None,
-    beam_size: int = 5,
-    vad_filter: bool = True,
-    batch_size: int | None = None,
+    engine: Engine | None = None,
+    force: bool = False,
+    **overrides,
 ) -> dict:
-    """Transcribe `audio_path` and write two files:
-
-    - `<output_dir>/transcript.txt` — human-readable with [start -> end] timestamps
-    - `<output_dir>/transcript.json` — full segment list for downstream tooling
-
-    Uses faster-whisper's BatchedInferencePipeline on GPU for 5-10x throughput
-    over the naive sequential pipeline (the inner ctranslate2 engine batches
-    chunks across the GPU instead of doing one segment at a time).
-
-    Returns the JSON dict that was saved.
-    """
     cfg = cfg or load_config()
-
-    # IMPORTANT: HF_ENDPOINT must be set BEFORE faster_whisper / huggingface_hub
-    # are imported, because huggingface_hub.constants snapshots the endpoint at
-    # module load time. The module-level os.environ.setdefault above handles the
-    # default (hf-mirror.com); config can override here.
-    hf_endpoint = cfg.get("hf_endpoint")
-    if hf_endpoint:
-        os.environ["HF_ENDPOINT"] = hf_endpoint
-    print(f"[whisper] HF endpoint: {os.environ.get('HF_ENDPOINT', '(default)')}", flush=True)
-
-    # Local imports keep CLI startup snappy when the user only runs --skip-transcribe.
-    from faster_whisper import WhisperModel, BatchedInferencePipeline
-
-    audio_path = Path(audio_path)
-    output_dir = Path(output_dir or audio_path.parent)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    model_size = model_size or cfg["whisper_model"]
-    language = language or cfg.get("whisper_language", "zh")
-    device = cfg.get("whisper_device", "cuda")
-    compute_type = cfg.get("whisper_compute_type", "float16")
-    batch_size = batch_size or int(cfg.get("whisper_batch_size", 16))
-
-    print(f"[whisper] ensuring model {model_size} is present locally...", flush=True)
-    model_dir = _ensure_whisper_model(model_size)
-    print(f"[whisper] model dir: {model_dir}", flush=True)
-
-    gpu_before = _gpu_status()
-    if gpu_before:
-        print(f"[whisper] GPU before load: {gpu_before}", flush=True)
-
-    print(
-        f"[whisper] loading {model_size} on {device} ({compute_type}), batch_size={batch_size}",
-        flush=True,
-    )
-    t0 = time.time()
+    if overrides:
+        cfg = cfg.override(
+            whisper_language=overrides.get("language"),
+            whisper_model=overrides.get("model_size"),
+            whisper_batch_size=overrides.get("batch_size"),
+        )
+    directory = Path(output_dir or audio_path.parent)
+    engine = engine or Engine(cfg)
+    settings = asr_settings(cfg)
+    started = time.monotonic()
+    language = cfg["whisper_language"]
+    if language == "auto":
+        language = None
+    segments = []
+    duration = 0
+    devices, computes, languages = set(), set(), set()
     try:
-        model = WhisperModel(model_dir, device=device, compute_type=compute_type)
-    except Exception as e:
-        # The user explicitly wants the 5070 Ti — don't silently degrade to CPU.
-        # CPU on large-v3 for a 2.5h lecture would take hours instead of minutes.
-        raise RuntimeError(
-            f"failed to load Whisper on {device} ({compute_type}): {e}\n"
-            f"This is fatal — CPU fallback would take hours on this size of audio.\n"
-            f"Fix CUDA setup (cublas/cudnn DLLs in PATH) and rerun. If you actually\n"
-            f"want CPU, set whisper_device=\"cpu\" and whisper_compute_type=\"int8\" in config.json."
-        ) from e
-    pipeline = BatchedInferencePipeline(model=model)
-    print(f"[whisper] model ready in {time.time()-t0:.1f}s", flush=True)
-
-    gpu_after = _gpu_status()
-    if gpu_after:
-        print(f"[whisper] GPU after load:  {gpu_after}", flush=True)
-
-    print(f"[whisper] transcribing {audio_path.name} (batched x{batch_size})...", flush=True)
-    t1 = time.time()
-    segments_iter, info = pipeline.transcribe(
-        str(audio_path),
-        language=language,
-        beam_size=beam_size,
-        vad_filter=vad_filter,
-        word_timestamps=False,
-        batch_size=batch_size,
+        with pcm_stream(audio_path, cfg) as stream:
+            for index, (offset, pcm) in enumerate(split_pcm(stream, cfg["whisper_block_seconds"])):
+                begin = offset / RATE
+                duration = begin + len(pcm) / 2 / RATE
+                key = fingerprint([settings, hashlib.sha256(pcm).hexdigest(), language])
+                path = directory / ".checkpoints" / "asr" / f"{index:05d}.json"
+                block = {} if force else cached(path)
+                if (
+                    block.get("key") == key
+                    and isinstance(block.get("data"), dict)
+                    and block.get("checksum") == fingerprint(block["data"])
+                ):
+                    result = block["data"]
+                    log(f"[转写] 复用块 {index + 1} · {timestamp(begin)}")
+                else:
+                    log(f"[转写] 块 {index + 1} · {timestamp(begin)} – {timestamp(duration)}")
+                    result = engine.recognize(pcm, language)
+                    write_json(path, {"key": key, "checksum": fingerprint(result), "data": result})
+                devices.add(result["device"])
+                computes.add(result["compute_type"])
+                if result["segments"]:
+                    languages.add(result["language"])
+                    language = language or result["language"]
+                for item in result["segments"]:
+                    segments.append({**item, "start": begin + item["start"], "end": begin + item["end"]})
+    except ImportError:
+        raise DigestError('缺少语音依赖，请运行 python -m pip install ".[asr]"。') from None
+    elapsed = time.monotonic() - started
+    result = normalize(
+        {
+            "audio_path": audio_path.name,
+            "duration": round(duration, 3),
+            "language": ",".join(sorted(languages)),
+            "device": ",".join(sorted(devices)),
+            "compute_type": ",".join(sorted(computes)),
+            "model": Path(cfg["whisper_model"]).name,
+            "elapsed_seconds": round(elapsed, 3),
+            "realtime_factor": round(elapsed / duration, 4) if duration else 0,
+            "segments": segments,
+        }
     )
-
-    txt_lines: list[str] = []
-    json_segments: list[dict] = []
-    last_log = time.time()
-    for i, seg in enumerate(segments_iter):
-        txt_lines.append(f"[{seg.start:7.1f}s -> {seg.end:7.1f}s] {seg.text.strip()}")
-        json_segments.append({
-            "i": i,
-            "start": round(seg.start, 2),
-            "end": round(seg.end, 2),
-            "text": seg.text.strip(),
-        })
-        # Progress print every ~5 s wall; include live GPU utilization so the user
-        # can confirm the GPU is actually pegged (and yell if it isn't).
-        if time.time() - last_log > 5:
-            cov = seg.end / info.duration * 100 if info.duration else 0
-            gpu = _gpu_status()
-            extra = f" · GPU {gpu}" if gpu else ""
-            print(
-                f"[whisper] segment {i+1} (audio t={seg.end:.1f}s, {cov:.1f}% covered){extra}",
-                flush=True,
-            )
-            last_log = time.time()
-
-    elapsed = time.time() - t1
-    rtf = elapsed / info.duration if info.duration else 0
-    print(f"[whisper] done: {len(json_segments)} segments, {elapsed:.1f}s ({rtf:.2f}x realtime)", flush=True)
-
-    header = (
-        f"# Transcript\n"
-        f"# audio: {audio_path}\n"
-        f"# language: {info.language} (p={info.language_probability:.2f})\n"
-        f"# duration: {info.duration:.1f}s\n"
-        f"# device: {device} ({compute_type}), model={model_size}\n"
-        + "=" * 72 + "\n\n"
-    )
-    (output_dir / "transcript.txt").write_text(header + "\n".join(txt_lines) + "\n", encoding="utf-8")
-
-    result = {
-        "audio_path": str(audio_path),
-        "language": info.language,
-        "language_probability": info.language_probability,
-        "duration": info.duration,
-        "device": device,
-        "compute_type": compute_type,
-        "model": model_size,
-        "elapsed_seconds": elapsed,
-        "realtime_factor": rtf,
-        "segments": json_segments,
-    }
-    (output_dir / "transcript.json").write_text(
-        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    export_transcript(result, directory)
+    log(f"[转写] {len(segments)} 条 · 录音 {timestamp(duration)} · 用时 {elapsed:.1f} 秒")
     return result
 
 
 if __name__ == "__main__":
-    audio = Path(sys.argv[1])
-    out_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else audio.parent
-    transcribe_audio(audio, output_dir=out_dir)
+    transcribe_audio(Path(sys.argv[1]), output_dir=Path(sys.argv[2]) if len(sys.argv) > 2 else None)

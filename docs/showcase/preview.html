@@ -1,165 +1,503 @@
-<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>示例课程 · 第 3 讲 · 界面样例</title><style>
-:root {
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-2: #18181b;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #fafafa;
-  --muted: #a1a1aa;
-  --dim: #71717a;
-  --accent: #38bdf8;
-  --accent-dim: rgba(56, 189, 248, 0.12);
-  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>辛普森悖论 · Pipeline Digest</title>
+<style>:root {
+  color-scheme: light;
+  --paper: #fcfcfa; --card: #fff; --ink: #172923; --body: #30403c; --soft: #596963;
+  --line: #e0e6e1; --tint: #e9f4ee; --tint-2: #f1f5f2; --accent: #006b58; --hl: #ffda76;
+  --mono: "Cascadia Code",Consolas,ui-monospace,monospace;
+  --sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --top: 67px; --tabs: 65px;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  line-height: 1.7; padding: 40px 0 56px;
-  background-image: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56,189,248,0.06), transparent);
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --paper:#121b19; --card:#182320; --ink:#f0f7f3; --body:#d5dfda; --soft:#acbcb4;
+  --line:#31413c; --tint:#19362f; --tint-2:#1e2c28; --accent:#72dcc1; --hl:#ffdb89;
 }
-.container { max-width: 780px; margin: 0 auto; padding: 0 28px; }
-.badge {
-  display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
-  padding: 5px 10px; border-radius: 6px;
-  background: var(--accent-dim); border: 1px solid rgba(56,189,248,0.2);
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:calc(var(--top) + var(--tabs) + 18px);scrollbar-gutter:stable}
+body{margin:0;color:var(--body);font:16px/1.85 var(--sans);background:var(--paper);overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}
+button,a,summary,select,input[type=checkbox]{cursor:pointer;touch-action:manipulation}
+button{border:0;padding:0;background:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1152px,92vw);margin:auto}
+header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.head,.brand,.tools,.search,.square,.actions>*{display:flex;align-items:center}
+.head{height:calc(var(--top) - 1px);justify-content:space-between;gap:10px}
+.brand{color:var(--ink);gap:10px;font-weight:700;letter-spacing:-.6px;font-size:19px;line-height:1.1}
+.tools{gap:8px}
+.search{gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 9px 6px 12px;background:var(--card);color:var(--soft);height:37px;margin-right:9px}
+.search:focus-within{border-color:var(--accent)}
+.search input{width:174px;min-width:0;font-size:14px;border:none;background:none;outline:none;color:var(--ink)}
+.search input::placeholder{color:var(--soft)}
+kbd{border:1px solid var(--line);border-radius:4px;font:12px var(--mono);padding:2px 6px}
+.square{width:36px;height:36px;justify-content:center;color:var(--soft);border-radius:9px}
+.square:hover,.actions button:hover{background:var(--tint);color:var(--accent)}
+#menu{display:none}
+.reading{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);width:0}
+.layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:clamp(40px,6vw,82px);align-items:start}
+aside{position:sticky;top:var(--top);padding:46px 25px 26px 0;border-right:1px solid var(--line);height:calc(100vh - var(--top));overflow:auto;scrollbar-width:thin}
+.rail-title{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:13px;font-weight:600;margin:0 10px 16px}
+.rail-title span,.tabs span{font:12px var(--mono);background:var(--tint-2);border-radius:6px;padding:2px 6px}
+.chapter-link{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 10px;padding:13px 12px;border-radius:10px;line-height:1.5;margin-bottom:5px;font-size:14px}
+.chapter-link span,.chapter-link time{font:12px/1.7 var(--mono);color:var(--soft)}
+.chapter-link b{font-weight:550}
+.chapter-link time{grid-column:2;font-variant-numeric:tabular-nums}
+.chapter-link:hover{background:var(--tint-2)}
+.chapter-link[aria-current],.chapter-link[aria-current] *{color:var(--accent);background:var(--tint)}
+.chapter-link[aria-current] b{font-weight:650}
+.actions{border-top:1px solid var(--line);margin-top:24px;padding:20px 0 0}
+.actions>*{gap:8px;font-size:14px;font-weight:550;border-radius:9px;padding:8px 12px}
+.actions button{width:100%;justify-content:center;background:var(--card);border:1px solid var(--line)}
+.source{color:var(--accent);justify-content:center;margin-top:8px}
+.notice,.hint,.results{color:var(--soft);font-size:13px;line-height:1.75}
+.notice{margin:18px 8px}
+main{min-width:0;max-width:790px;padding-bottom:42px}
+.hero{padding:40px 0 16px}
+.eyebrow{font-size:14px;font-weight:550;color:var(--accent);letter-spacing:.02em}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:670;line-height:1.48}
+h1{font-size:clamp(29px,3.25vw,43px);line-height:1.3;margin:10px 0 16px;letter-spacing:-.035em}
+.metadata{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.metadata span{border-radius:6px;background:var(--tint-2);color:var(--soft);font-size:12px;padding:2px 8px;border:1px solid var(--line)}
+.bar{position:sticky;top:var(--top);background:var(--paper);z-index:3;border-bottom:1px solid var(--line);margin-bottom:26px}
+.tabs,.tabs button,.player,.player label{display:flex;align-items:center}
+.tabs{gap:32px}
+.tabs button{gap:7px;height:61px;position:relative;font-size:16px;color:var(--soft);font-weight:550}
+.tabs button[aria-pressed=true]{color:var(--accent);font-weight:670}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;background:var(--accent);height:3px;border-radius:6px;left:0;right:0}
+.tabs button[aria-pressed=true] span{background:var(--tint)}
+.player{gap:12px;padding:9px 0;white-space:nowrap;font-size:13px;border-top:1px solid var(--line)}
+.player audio{height:38px;width:100%;min-width:0}
+.player select{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px}
+input[type=checkbox]{accent-color:var(--accent)}
+.lead{background:var(--tint);padding:25px 30px 27px;border-radius:16px}
+.kicker,.heading,h3{display:flex;align-items:center;gap:10px}
+.kicker,.heading svg{color:var(--accent)}
+.kicker{font-size:14px;font-weight:650;letter-spacing:.035em}
+.lead h2{margin-top:9px;font-size:clamp(19px,2.1vw,25px);letter-spacing:-.015em;text-wrap:balance}
+p{margin:0}
+.lead p{margin-top:12px;line-height:1.95}
+.heading{margin:32px 0 14px;font-size:20px}
+.heading:first-child{margin-top:6px}
+dl{margin:0}
+dl>div{display:grid;grid-template-columns:minmax(112px,22%) 1fr;padding:15px 0;border-bottom:1px solid var(--line);gap:20px}
+dt{color:var(--ink);font-weight:600}
+dd{margin:0;color:var(--body)}
+ul{margin:10px 0;padding-left:24px}
+li{margin-bottom:7px}
+li::marker{color:var(--accent)}
+.hint{margin:-6px 0 6px}
+.chapter{padding:22px 0 24px;border-bottom:1px solid var(--line)}
+h3{font-size:18px;align-items:baseline;margin-bottom:12px}
+h3 span{font:15px var(--mono);color:var(--accent);flex:none}
+.point,.segment{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:7px 0;align-items:baseline}
+.cue{justify-self:start;background:var(--tint-2);color:var(--accent);font:13px/1.6 var(--mono);font-variant-numeric:tabular-nums;padding:3px 7px;white-space:nowrap;border-radius:6px}
+.cue:hover,.segment.current .cue{background:var(--accent);color:var(--paper)}
+.terms{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.terms span{border:1px solid var(--line);border-radius:7px;color:var(--soft);font-size:13px;padding:2px 10px}
+details{margin:14px 0 0;color:var(--body)}
+summary{font-size:14px;color:var(--accent);font-weight:570}
+.results{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px}
+.results button{color:var(--accent);flex:none}
+.segment{padding:13px 10px;border-radius:9px}
+.segment:hover{background:var(--tint-2)}
+.segment.current{background:var(--tint)}
+mark{background:var(--hl);color:#262416;border-radius:3px}
+.quiz-card{margin:18px 0;padding:24px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.quiz-card details p{margin-top:10px}
+.quiz-card label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-top:16px;cursor:pointer;width:fit-content}
+.quiz-card input{width:17px;height:17px;margin:0}
+.mastery{display:flex;gap:20px;align-items:center;color:var(--accent);font-size:14px}
+.mastery progress{flex:1;accent-color:var(--accent);height:10px}
+footer{font-size:12px;color:var(--soft);margin-top:42px}
+@media(max-width:900px){
+  .layout{display:block}
+  main{margin:auto}
+  #menu{display:flex;flex:none}
+  .brand{margin-right:auto}
+  aside{display:none;position:fixed;left:0;top:var(--top);z-index:6;max-width:86vw;width:310px;padding:22px 22px 48px;background:var(--paper);overscroll-behavior:contain}
+  aside.open{display:block}
+  #backdrop{position:fixed;inset:var(--top) 0 0 0;background:#001e1c55;z-index:4}
+  .hero{padding-top:28px}
 }
-h1 { font-size: 24px; font-weight: 600; margin: 14px 0 6px; line-height: 1.35; letter-spacing: -0.02em; }
-h2 {
-  font-size: 11px; font-weight: 600; margin: 36px 0 14px;
-  color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em;
-  border: none; padding: 0;
+@media(max-width:600px){
+  :root{--top:57px}
+  .wrap{width:91vw}
+  .head{gap:5px}
+  .brand span,.search kbd,#print{display:none}
+  .search{margin:0;gap:5px;padding:4px 8px}
+  .search input{width:min(32vw,148px);font-size:16px}
+  .tools{gap:4px}
+  body{font-size:15px}
+  .lead,.quiz-card{padding:20px}
+  .tabs{gap:22px}
+  .tabs button{height:53px;font-size:15px}
+  .bar{margin-bottom:20px}
+  dl>div{display:block;padding:12px 0}
+  dd{margin-top:5px}
+  .heading{margin:25px 0 8px;font-size:18px}
+  .point,.segment{grid-template-columns:74px 1fr;gap:6px}
+  .segment{padding:11px 4px}
+  .cue{font-size:11px;padding:5px}
+  .player{gap:5px}
+  .player label{display:none}
+  .metadata{font-size:13px;gap:7px}
 }
-.meta-row {
-  display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px;
-  font-size: 12px; color: var(--muted);
+@media print{
+  :root,:root[data-theme=dark]{--paper:white;--card:white;--ink:black;--body:#222;--line:#ddd;--accent:#16463d;--soft:#444;--tint:#f2f4f2;color-scheme:light}
+  body{font-size:10pt}
+  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop{display:none!important}
+  .layout,main{display:block;width:100%;max-width:none}
+  .hero{padding:0 0 15px}
+  .lead,.quiz-card,.point,.segment,dl>div{break-inside:avoid}
+  h2,h3{break-after:avoid}
+  .heading{margin-top:20px}
+  h1{font-size:22pt}
+  .chapter{padding:12px 0}
+  .cue{font-size:10pt}
 }
-.meta-row span {
-  padding: 4px 10px; border-radius: 6px;
-  background: var(--surface); border: 1px solid var(--border);
-}
-.meta-row a { color: var(--accent); text-decoration: none; }
-.card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 10px; padding: 20px 22px; margin: 0;
-}
-.card + .card { margin-top: 12px; }
-.purpose { border-color: rgba(56,189,248,0.18); font-size: 15px; color: #e4e4e7; }
-ul, ol { padding-left: 22px; margin: 0; }
-li { margin: 6px 0; color: #d4d4d8; }
-.outline-track { position: relative; padding-left: 20px; }
-.outline-track::before {
-  content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px;
-  width: 1px; background: linear-gradient(var(--border), transparent);
-}
-.outline-node { position: relative; padding: 14px 0 14px 18px; }
-.outline-node:not(:last-child) { border-bottom: 1px solid var(--border); }
-.outline-marker {
-  position: absolute; left: -20px; top: 20px;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--bg); border: 1.5px solid var(--accent);
-}
-.ts {
-  font-family: var(--mono); font-size: 12px; color: var(--accent);
-  display: block; margin-bottom: 4px;
-}
-.outline-title { font-weight: 600; font-size: 14px; color: var(--text); }
-.outline-abs { color: var(--muted); font-size: 13px; margin-top: 3px; line-height: 1.55; }
-.concepts { display: flex; flex-wrap: wrap; gap: 8px; }
-.tag {
-  font-size: 12px; padding: 6px 12px; border-radius: 8px;
-  background: var(--surface-2); border: 1px solid var(--border); color: #d4d4d8;
-}
-.tag b { color: var(--accent); font-weight: 600; margin-right: 6px; }
-.transcript-toggle, .section-notes-toggle {
-  cursor: pointer; user-select: none; color: var(--accent);
-  font-size: 13px; font-family: var(--mono);
-}
-.transcript-toggle::before, .section-notes-toggle::before { content: "▸ "; }
-.transcript-toggle.open::before, .section-notes-toggle.open::before { content: "▾ "; }
-.transcript {
-  display: none; margin-top: 14px; max-height: 480px; overflow-y: auto;
-  background: var(--surface-2); border-radius: 8px; padding: 14px 16px;
-  font-size: 13px; line-height: 1.65; border: 1px solid var(--border);
-}
-.transcript.open { display: block; }
-.transcript .seg { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
-.transcript .seg:last-child { border-bottom: none; }
-.transcript .seg .ts { display: inline; min-width: 64px; margin-right: 8px; color: var(--dim); }
-footer {
-  color: var(--dim); font-size: 11px; text-align: center; margin-top: 48px;
-  font-family: var(--mono); letter-spacing: 0.02em;
-}
-.section-notes { display: none; margin-top: 14px; }
-.section-notes.open { display: block; }
-.section-note {
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: 8px; padding: 14px 16px; margin: 8px 0;
-}
-.section-note .ts { font-size: 11px; color: var(--dim); }
-.section-note h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
-.section-note ul { font-size: 13px; }
-</style></head><body><div class="container">
-<span class="badge">Pipeline Digest</span>
-<h1>示例课程 · 第 3 讲 · 界面样例</h1>
-<div class="meta-row"><span>DEMO-101</span><span>01:30:00</span></div>
-<h2>课程目的</h2>
-<div class="card purpose">建立核心定义，并通过一个完整小例子验证理解是否到位。</div>
-<h2>整体概述</h2>
-<div class="card">本讲先明确范围与前置知识，再给出两个形式化定义，随后用玩具模型做一遍手算演示，最后以结构化小结收束。</div>
-<h2>章节大纲</h2><div class="card"><div class="outline-track">
-<div class="outline-node"><div class="outline-marker"></div><span class="ts">00:00</span><div class="outline-title">范围与前置</div><div class="outline-abs">本节议程、符号约定、需要提前复习的内容</div></div>
-<div class="outline-node"><div class="outline-marker"></div><span class="ts">14:20</span><div class="outline-title">核心定义</div><div class="outline-abs">在最小假设下引入两个形式化概念</div></div>
-<div class="outline-node"><div class="outline-marker"></div><span class="ts">41:05</span><div class="outline-title">手算演示</div><div class="outline-abs">将定义逐步应用到两状态玩具模型</div></div>
-<div class="outline-node"><div class="outline-marker"></div><span class="ts">1:08:30</span><div class="outline-title">小结与延伸</div><div class="outline-abs">要点表格与建议阅读</div></div>
-</div></div>
-<h2>关键概念</h2><div class="card"><div class="concepts">
-<div class="tag"><b>状态</b>模型中的最小单元</div>
-<div class="tag"><b>转移</b>状态如何随步骤变化</div>
-<div class="tag"><b>不变量</b>每步保持不变的量</div>
-</div></div>
-<h2>例题</h2><div class="card"><ul>
-<li>两状态玩具模型：显式写出转移表</li>
-<li>检验：各路径概率之和为 1</li>
-</ul></div>
-<h2>自测</h2><div class="card"><ol>
-<li>用自己的话复述两个核心定义。</li>
-<li>若去掉某个假设，手算演示在哪一步失效？</li>
-<li>进入下一讲前，你会先检查什么？</li>
-</ol></div>
-<h2>分段笔记</h2><div class="card">
-<span class="section-notes-toggle" data-target="sec-notes">展开 · 1 段</span>
-<div id="sec-notes" class="section-notes">
-<div class="section-note">
-<div class="ts">00:00 – 15:00</div>
-<h4>定义块</h4>
-<ul>
-<li>符号在本节内保持一致。</li>
-<li>两条引理仅陈述，证明留到后续。</li>
-</ul>
-<div class="concepts">
-<span class="tag">状态</span>
-<span class="tag">转移</span>
+</style>
+</head>
+<body data-key="f486e32665260106fe74">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#087362" stroke="none"/><path d="M8 14v5m4-10v14m4-10v7m4-12v15m4-10v5" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9.1 9.1 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</defs></svg>
+
+<header>
+  <div class="wrap head">
+    <button id="menu" class="square" aria-label="打开章节目录" aria-expanded="false" aria-controls="rail"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <a class="brand" href="#top" aria-label="Pipeline Digest 回到顶部"><svg width="34" height="34"><use href="#i-logo"/></svg><span>Pipeline Digest</span></a>
+    <div class="tools">
+      <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="查找原文" autocomplete="off" aria-label="查找原文"><kbd>/</kbd></label>
+      <button class="square" id="print" title="打印或另存为 PDF" aria-label="打印或另存为 PDF"><svg class="icon"><use href="#i-print"/></svg></button>
+      <button class="square" id="theme" title="切换明暗主题" aria-label="切换明暗主题"><svg class="icon"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+  <div class="reading"></div>
+</header>
+<div id="backdrop" hidden></div>
+<div class="wrap layout" id="top">
+  <aside id="rail">
+    <div class="rail-title">章节目录 <span>4</span></div>
+    <nav aria-label="章节目录"><a class="chapter-link" href="#ch-1"><span>01</span><b>先看总体通过率</b><time>00:00</time></a><a class="chapter-link" href="#ch-2"><span>02</span><b>按题目难度分层</b><time>02:22</time></a><a class="chapter-link" href="#ch-3"><span>03</span><b>找到反转的原因</b><time>05:07</time></a><a class="chapter-link" href="#ch-4"><span>04</span><b>换成同一组权重</b><time>07:58</time></a></nav>
+    <div class="actions">
+      <button id="download"><svg class="icon"><use href="#i-down"/></svg>导出 Markdown</button>
+
+    </div>
+    <p class="notice">内容为虚构教学示例，逐字稿仅展示节选。</p>
+  </aside>
+  <main>
+    <div class="hero">
+      <div class="eyebrow">STAT 101　/　统计学入门　/　第 04 讲</div>
+      <h1>辛普森悖论</h1>
+      <div class="metadata"><span>虚构示例</span>10:46 · 17 条转写</div>
+    </div>
+    <div class="bar"><div class="tabs" aria-label="切换复习视图"><button type="button" data-tab="notes" aria-controls="notes">笔记</button><button type="button" data-tab="text" aria-controls="text">逐字稿<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">自测<span>3</span></button></div></div>
+    <div id="notes" class="panel"><section class="lead"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-focus"></use></svg> 本讲要点</div><h2>每一组都领先，为什么合起来却落后？</h2><p>同一份成绩表里，方法 A 在基础题和进阶题上都领先 10 个百分点，合并后却落后约 39 个百分点。关键在于选题比例。用 A 的同学大多做进阶题，用 B 的同学大多做基础题。把两种难度的权重统一后，再来比较两种方法。</p></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>关键概念</h2><dl><div><dt>辛普森悖论</dt><dd>各层内的比较方向一致，合并数据后方向反转。</dd></div><div><dt>加权平均</dt><dd>每层的通过率乘以该层人数占比，再求和。</dd></div><div><dt>标准化</dt><dd>用同一套目标人群权重比较各组。</dd></div></dl><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>章节笔记</h2><p class="hint">点击时间定位原文。≈ 表示近似位置，请结合上下文核对。</p><section class="chapter" id="ch-1"><h3><span>01</span> 先看总体通过率</h3><div class="point"><button class="cue" type="button" data-seek="28.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 00:28">≈ 00:28</button><p>两组各有 110 人，A 组 39 人通过，B 组 82 人通过。</p></div><div class="point"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>A 的总通过率约为 35.5%，B 约为 74.5%。</p></div><div class="terms"><span>总体通过率</span><span>分母</span></div></section><section class="chapter" id="ch-2"><h3><span>02</span> 按题目难度分层</h3><div class="point"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>基础题中，A 的通过率是 90%，B 是 80%。</p></div><div class="point"><button class="cue" type="button" data-seek="215.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 03:35">≈ 03:35</button><p>进阶题的通过率分别为 30% 和 20%，A 仍领先 10 个百分点。</p></div><div class="point"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>两种难度下 A 都领先，合起来却是 B 更高。</p></div><div class="terms"><span>分层</span><span>辛普森悖论</span></div></section><section class="chapter" id="ch-3"><h3><span>03</span> 找到反转的原因</h3><div class="point"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。</p></div><div class="point"><button class="cue" type="button" data-seek="381.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 06:21">≈ 06:21</button><p>A 组大多做进阶题，B 组大多做基础题，两个平均数的权重不同。</p></div><div class="terms"><span>加权平均</span></div></section><section class="chapter" id="ch-4"><h3><span>04</span> 换成同一组权重</h3><div class="point"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。</p></div><div class="point"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>实际权重要根据目标人群来选。</p></div><div class="point"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>分层结果也不能单独证明哪种复习方法让成绩提高了。</p></div><div class="terms"><span>标准化</span><span>因果推断</span></div></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>课堂例子</h2><ul><li>基础题通过率　A 组 9/10 = 90%，B 组 80/100 = 80%。</li><li>进阶题通过率　A 组 30/100 = 30%，B 组 2/10 = 20%。</li><li>合并通过率　A 组 39/110 ≈ 35.5%，B 组 82/110 ≈ 74.5%。</li></ul></div>
+    <div id="text" class="panel">
+      <div class="results"><span id="results" role="status"></span><button id="reset" hidden>清除搜索</button></div>
+      <div id="lines"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="定位原句" aria-label="定位原句 00:00">00:00</button><p>假设同学们在课前可以选 A 或 B 两种复习方法。期末到了，我们想比较哪种方法的通过率更高。</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="定位原句" aria-label="定位原句 00:28">00:28</button><p>两个班各有 110 人。A 组有 39 人通过，B 组有 82 人通过。光看这张表，你会推荐哪一种？</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>直接相除，A 的总通过率约为 35.5%，B 约为 74.5%。表面上 B 领先将近 39 个百分点。</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="定位原句" aria-label="定位原句 01:36">01:36</button><p>现在再给大家一列数据。两组学生选择的练习有基础题，也有进阶题。先把难度固定下来再比较。</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>只看基础题。用 A 的 10 人里有 9 人通过，用 B 的 100 人里有 80 人通过。</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>基础题中，A 的通过率是 90%，B 是 80%。A 领先 10 个百分点。</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="定位原句" aria-label="定位原句 03:35">03:35</button><p>进阶题中，A 是 100 人通过 30 人，B 是 10 人通过 2 人。换成比例就是 30% 和 20%。</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>两种难度下 A 都领先，合起来却是 B 更高。这种组内和总体比较方向反转的现象叫作辛普森悖论。</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>把总通过率拆开看。每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="定位原句" aria-label="定位原句 05:40">05:40</button><p>用 A 的同学有 100 人做进阶题，只有 10 人做基础题。所以低通过率那一层，在 A 组权重特别大。</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="定位原句" aria-label="定位原句 06:21">06:21</button><p>相反，B 组的 110 人里有 100 人做基础题。两组的加权平均使用了不同的权重。</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="定位原句" aria-label="定位原句 07:07">07:07</button><p>把分子还原也能验证。A 的通过人数是 9 加 30 等于 39，B 是 80 加 2 等于 82。两张表没有矛盾。</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="定位原句" aria-label="定位原句 07:58">07:58</button><p>如果希望在同样的题目难度分布下做比较，可以给两组使用相同的权重。</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>假设目标人群里，两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。这次 A 领先。</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>等权只是一种假设，实际权重要根据目标人群来选。不同的研究问题可能需要不同的比较方式。</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>分层结果也不能单独证明哪种复习方法让成绩提高了。学生基础和自主选择仍可能影响结果。</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="定位原句" aria-label="定位原句 10:32">10:32</button><p>下次看到两个百分比，先找分母，再看分组，最后问一句，我们到底想把这个结果用在哪一群人身上？</p></div></div>
+    </div>
+    <div id="quiz" class="panel"><div class="mastery"><b id="progress"></b><progress value="0" max="3" aria-label="自测掌握进度"></progress></div><article class="quiz-card"><h3><span>01</span>A 在两层里都领先，为什么总通过率却更低？</h3><details><summary>查看参考答案</summary><p>A 组 110 人中有 100 人做低通过率的进阶题。B 组恰好相反。不同的权重让总体排名发生了反转。</p></details><label><input type="checkbox" data-card="1"> 我已掌握</label></article><article class="quiz-card"><h3><span>02</span>如果两类题各占一半，两种方法的通过率分别是多少？</h3><details><summary>查看参考答案</summary><p>A 为 (90% + 30%) ÷ 2 = 60%，B 为 (80% + 20%) ÷ 2 = 50%。A 领先 10 个百分点。</p></details><label><input type="checkbox" data-card="2"> 我已掌握</label></article><article class="quiz-card"><h3><span>03</span>可以据此断定方法 A 会提高成绩吗？</h3><details><summary>查看参考答案</summary><p>还不能。学生原有基础、选题和选择复习方法的方式都可能影响结果，还需要更合适的研究设计。</p></details><label><input type="checkbox" data-card="3"> 我已掌握</label></article></div>
+    <footer>Pipeline Digest 2.0.0 · 合成节选 · demo</footer>
+  </main>
 </div>
-</div>
-</div></div>
-<h2>完整转录</h2><div class="card">
-<span class="transcript-toggle" data-target="tx">展开 · 2 段</span>
-<div id="tx" class="transcript">
-<div class="seg"><span class="ts">00:00</span>本节先固定符号，并给出后续一直使用的两个定义。</div>
-<div class="seg"><span class="ts">00:06</span>之后我们会跑一个紧凑例子，并用手算核对结果。</div>
-</div></div>
-<footer>
-2026-05-21 13:35 · whisper large-v3 · cuda · deepseek
-</footer>
-</div><script>
-document.querySelectorAll('.transcript-toggle, .section-notes-toggle').forEach(function(btn){
-  btn.addEventListener('click', function(){
-    var target = document.getElementById(btn.dataset.target);
-    if (!target) return;
-    target.classList.toggle('open');
-    btn.classList.toggle('open');
+<template id="markdown"># 辛普森悖论
+
+统计学入门 · 10:46 · 虚构示例
+
+每一组都领先，为什么合起来却落后？
+
+同一份成绩表里，方法 A 在基础题和进阶题上都领先 10 个百分点，合并后却落后约 39 个百分点。关键在于选题比例。用 A 的同学大多做进阶题，用 B 的同学大多做基础题。把两种难度的权重统一后，再来比较两种方法。
+
+## 关键概念
+
+- **辛普森悖论**　各层内的比较方向一致，合并数据后方向反转。
+- **加权平均**　每层的通过率乘以该层人数占比，再求和。
+- **标准化**　用同一套目标人群权重比较各组。
+
+## 00:00　先看总体通过率
+
+- [≈ 00:28] 两组各有 110 人，A 组 39 人通过，B 组 82 人通过。
+- [01:02] A 的总通过率约为 35.5%，B 约为 74.5%。
+- 术语　总体通过率 · 分母
+
+## 02:22　按题目难度分层
+
+- [02:54] 基础题中，A 的通过率是 90%，B 是 80%。
+- [≈ 03:35] 进阶题的通过率分别为 30% 和 20%，A 仍领先 10 个百分点。
+- [04:23] 两种难度下 A 都领先，合起来却是 B 更高。
+- 术语　分层 · 辛普森悖论
+
+## 05:07　找到反转的原因
+
+- [05:07] 每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。
+- [≈ 06:21] A 组大多做进阶题，B 组大多做基础题，两个平均数的权重不同。
+- 术语　加权平均
+
+## 07:58　换成同一组权重
+
+- [08:32] 两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。
+- [09:20] 实际权重要根据目标人群来选。
+- [10:02] 分层结果也不能单独证明哪种复习方法让成绩提高了。
+- 术语　标准化 · 因果推断
+
+## 课堂例子
+
+- 基础题通过率 A 组 9/10 = 90%，B 组 80/100 = 80%。
+- 进阶题通过率 A 组 30/100 = 30%，B 组 2/10 = 20%。
+- 合并通过率 A 组 39/110 ≈ 35.5%，B 组 82/110 ≈ 74.5%。
+
+## 自测
+
+- [ ] A 在两层里都领先，为什么总通过率却更低？
+  - 参考答案　A 组 110 人中有 100 人做低通过率的进阶题。B 组恰好相反。不同的权重让总体排名发生了反转。
+- [ ] 如果两类题各占一半，两种方法的通过率分别是多少？
+  - 参考答案　A 为 (90% + 30%) ÷ 2 = 60%，B 为 (80% + 20%) ÷ 2 = 50%。A 领先 10 个百分点。
+- [ ] 可以据此断定方法 A 会提高成绩吗？
+  - 参考答案　还不能。学生原有基础、选题和选择复习方法的方式都可能影响结果，还需要更合适的研究设计。
+</template>
+<script>(() => {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const all = s => Array.from(document.querySelectorAll(s));
+  const root = document.documentElement;
+  const tabs = all('[data-tab]');
+  const panels = all('.panel');
+  const cards = all('[data-card]');
+  const chapters = all('.chapter');
+  const links = all('.chapter-link');
+  const rows = all('.segment').map(el => {
+    const p = $('p', el);
+    return {el, p, text: p.textContent, start: Number(el.dataset.start), end: Number(el.dataset.end)};
   });
-});
-</script></body></html>
+  const input = $('#search');
+  const audio = $('audio');
+  const key = 'digest.' + document.body.dataset.key;
+  let panel = tabs[0].dataset.tab;
+  let active = -1;
+  let previousTab = panel;
+  let searchTimer;
+  function read(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    $('#theme use').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+  }
+  setTheme(read('digest.theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'));
+  $('#theme').onclick = () => {
+    setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    save('digest.theme', root.dataset.theme);
+  };
+  function menu(open) {
+    $('#rail').classList.toggle('open', open);
+    $('#menu').setAttribute('aria-expanded', String(open));
+    $('#backdrop').hidden = !open;
+  }
+  $('#menu').onclick = () => menu(!$('#rail').classList.contains('open'));
+  $('#backdrop').onclick = () => menu(false);
+  function measure() {
+    root.style.setProperty('--tabs', $('.bar').offsetHeight + 'px');
+    progress();
+  }
+  function progress() {
+    const height = root.scrollHeight - window.innerHeight;
+    $('.reading').style.width = (height > 0 ? Math.min(100, 100 * scrollY / height) : 0) + '%';
+    if (!chapters.length) return;
+    let index = 0;
+    if (panel === 'notes') {
+      const top = $('.bar').getBoundingClientRect().bottom + 45;
+      chapters.forEach((c, i) => { if (c.getBoundingClientRect().top <= top) index = i; });
+      if (height > 0 && scrollY >= height - 2) index = chapters.length - 1;
+    } else if (panel === 'text' && active >= 0) {
+      links.forEach((link, i) => {
+        const time = $('time', link).textContent.split(':').reduce((a, n) => a * 60 + Number(n), 0);
+        if (time <= rows[active].start) index = i;
+      });
+    }
+    links.forEach((link, i) => {
+      if (index === i && panel !== 'quiz') link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  function show(next, top = true) {
+    panel = next;
+    panels.forEach(el => { el.hidden = el.id !== next; });
+    tabs.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.tab === next)));
+    if (top) window.scrollTo(0, 0);
+    menu(false);
+    progress();
+  }
+  function filter() {
+    const term = input.value.trim();
+    const escaped = term.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
+    const pattern = term ? new RegExp(escaped, 'ig') : null;
+    let found = 0;
+    for (const row of rows) {
+      const {p, text} = row;
+      const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
+      const visible = !pattern || matches.length > 0;
+      row.el.hidden = !visible;
+      if (!visible) continue;
+      found++;
+      if (matches.length) {
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        matches.forEach(m => {
+          const mark = document.createElement('mark');
+          mark.textContent = m[0];
+          fragment.append(text.slice(last, m.index), mark);
+          last = m.index + m[0].length;
+        });
+        fragment.append(text.slice(last));
+        p.replaceChildren(fragment);
+      } else if (p.firstElementChild) p.textContent = text;
+    }
+    $('#results').textContent = term ? (found ? '找到 ' + found + ' 条相关原文' : '没有找到匹配的原文，请换个关键词。') :
+      '共 ' + rows.length + ' 条原文' + (audio ? '，点击时间回听。' : '，点击时间定位。');
+    $('#reset').hidden = !term;
+  }
+  function clearFilter() {
+    clearTimeout(searchTimer);
+    if (input.value || !$('#reset').hidden) {
+      input.value = '';
+      filter();
+    }
+  }
+  tabs.forEach(tab => { tab.onclick = () => { clearFilter(); show(tab.dataset.tab); }; });
+  $('.brand').onclick = e => { e.preventDefault(); clearFilter(); show(tabs[0].dataset.tab); };
+  links.forEach((link, i) => {
+    link.onclick = event => {
+      event.preventDefault();
+      clearFilter();
+      show('notes', false);
+      chapters[i].scrollIntoView({block:'start'});
+      progress();
+    };
+  });
+  input.onfocus = () => { previousTab = panel; menu(false); };
+  input.oninput = () => {
+    clearTimeout(searchTimer);
+    show('text');
+    searchTimer = setTimeout(filter, 90);
+  };
+  $('#reset').onclick = () => { clearFilter(); input.focus(); };
+  document.addEventListener('keydown', event => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && document.activeElement !== input) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    } else if (event.key === 'Escape') {
+      if ($('#rail').classList.contains('open')) { menu(false); $('#menu').focus(); }
+      else if (input.value || document.activeElement === input) {
+        clearFilter(); input.blur(); show(previousTab);
+      }
+    }
+  });
+  function locate(time) {
+    let lo = 0, hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (rows[mid].start <= time + 0.0001) lo = mid + 1;
+      else hi = mid;
+    }
+    return Math.max(0, lo - 1);
+  }
+  function highlight(i, follow) {
+    if (active >= 0) rows[active].el.classList.remove('current');
+    active = i;
+    const row = rows[i].el;
+    row.classList.add('current');
+    if (follow && !row.hidden) row.scrollIntoView({block:'center'});
+    progress();
+  }
+  document.addEventListener('click', event => {
+    const cue = event.target.closest('[data-seek]');
+    if (!cue) return;
+    const time = Number(cue.dataset.seek);
+    if (panel !== 'text') { clearFilter(); show('text', false); }
+    const row = cue.closest('.segment');
+    highlight(row ? Number(row.id.slice(4)) : locate(time), true);
+    if (audio) {
+      audio.currentTime = time;
+      audio.play().catch(() => { $('#results').textContent = '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
+    }
+  });
+  if (audio) {
+    $('#speed').onchange = e => { audio.playbackRate = Number(e.target.value); };
+    audio.ontimeupdate = () => {
+      const i = locate(audio.currentTime);
+      if (i !== active && panel === 'text' && !input.value && !audio.paused) {
+        highlight(i, $('#follow').checked);
+      }
+    };
+  }
+  function mastery() {
+    const count = cards.filter(c => c.checked).length;
+    $('#progress').textContent = '已掌握 ' + count + ' / ' + cards.length;
+    $('progress').value = count;
+  }
+  cards.forEach(card => {
+    const id = key + '.quiz.' + card.dataset.card;
+    card.checked = read(id) === '1';
+    card.onchange = () => { save(id, card.checked ? '1' : '0'); mastery(); };
+  });
+  if (cards.length) mastery();
+  $('#download').onclick = () => {
+    const blob = new Blob([$('#markdown').content.textContent], {type:'text/markdown;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'summary.md';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    menu(false);
+  };
+  $('#print').onclick = () => window.print();
+  let closed = [];
+  window.addEventListener('beforeprint', () => {
+    closed = all('details:not([open])');
+    closed.forEach(el => { el.open = true; });
+  });
+  window.addEventListener('afterprint', () => closed.forEach(el => { el.open = false; }));
+  window.addEventListener('scroll', progress, {passive:true});
+  window.addEventListener('resize', measure);
+  filter();
+  show(panel, false);
+  measure();
+  // A library search result can point directly to a transcript line. No autoplay.
+  function followFragment() {
+    const match = /^#seg-([0-9]+)$/.exec(location.hash);
+    if (!match) return;
+    const index = Number(match[1]);
+    if (!rows[index]) return;
+    clearFilter();
+    show('text', false);
+    highlight(index, true);
+  }
+  window.addEventListener('hashchange', followFragment);
+  followFragment();
+})();
+</script>
+</body>
+</html>

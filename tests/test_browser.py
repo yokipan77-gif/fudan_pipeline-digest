@@ -1,0 +1,202 @@
+"""No network or login. Install Chromium with playwright install chromium for these tests."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from src import icourse_api
+from src.common import DigestError
+from src.config import Config
+from src.jobs import demo
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as pw:
+        if not Path(pw.chromium.executable_path).exists():
+            pytest.skip("Chromium is not installed")
+        instance = pw.chromium.launch()
+        yield instance
+        instance.close()
+
+
+@pytest.fixture
+def page(browser):
+    p = browser.new_page()
+    p.set_default_timeout(4000)
+    yield p
+    p.close()
+
+
+@pytest.mark.parametrize("width", [360, 768, 1440])
+def test_offline_notebook(page, tmp_path, width):
+    report = demo(tmp_path)
+    page.set_viewport_size({"width": width, "height": 800})
+    calls, errors = [], []
+    page.on("request", lambda r: calls.append(r.url) if r.url.startswith(("https:", "http:")) else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(report.as_uri())
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    assert page.locator("#notes").is_visible()
+    assert page.locator("#text").is_hidden()
+    page.keyboard.press("/")
+    page.keyboard.type("[.*$!")
+    page.locator("#results").filter(has_text="没有").wait_for()
+    page.locator("#search").fill("权重")
+    page.locator("mark").first.wait_for()
+    assert page.locator(".segment:visible").count() == 4
+    page.keyboard.press("Escape")
+    if width <= 900:
+        page.locator("#menu").click()
+    page.locator(".chapter-link").nth(1).click()
+    page.locator("#ch-2 .cue").first.click()
+    assert page.locator(".segment.current").get_attribute("data-start") == "174.0"
+    page.locator('[data-tab="quiz"]').click()
+    page.locator(".quiz-card summary").first.click()
+    page.locator("[data-card]").first.check()
+    assert "1 / 3" in page.locator("#progress").inner_text()
+    page.locator("#theme").click()
+    theme = page.locator("html").get_attribute("data-theme")
+    page.reload()
+    assert theme == page.locator("html").get_attribute("data-theme")
+    assert page.locator("[data-card]").first.is_checked()
+    if width <= 900:
+        page.locator("#menu").click()
+    with page.expect_download() as info:
+        page.locator("#download").click()
+    assert info.value.path().read_bytes() == report.with_suffix(".md").read_bytes()
+    assert not calls and not errors
+
+
+def test_browser_lesson_and_stream(page, tmp_path):
+    # More than two chunks, plus a non-aligned tail. No video file is checked into Git.
+    content = bytes(range(256)) * 9000 + b"tail"
+    url = "https://media.example.test/mock.mp4?private=SIGNED_TEST_ONLY"
+    attempts = 0
+    pages = []
+    requests = []
+
+    def serve(route):
+        nonlocal attempts
+        req = route.request
+        requests.append(req.url)
+        if req.url == url:
+            if req.resource_type == "media":
+                return route.abort()
+            attempts += 1
+            if attempts == 1:
+                return route.fulfill(
+                    status=403, headers={"Access-Control-Allow-Origin": icourse_api.BASE}
+                )
+            return route.fulfill(
+                content_type="video/mp4",
+                body=content,
+                headers={"Access-Control-Allow-Origin": icourse_api.BASE},
+            )
+        if req.url.startswith(icourse_api.BASE + "/courseapi/"):
+            data = {"data": {"course_id": "12", "sub_id": 34, "sub_title": "虚构内容"}}
+            if "get-course-detail" in req.url:
+                data = {"data": {"title": "测试课程"}}
+            if "catalogue" in req.url:
+                data = {"result": {"data": [{"status": 6, "sub_id": 34, "title": "第 1 讲"}]}}
+            return route.fulfill(content_type="application/json", body=json.dumps(data))
+        if req.url.startswith(icourse_api.BASE + "/"):
+            pages.append(req.url)
+            return route.fulfill(
+                content_type="text/html", body=f'<video preload="none" src="{url}"></video>'
+            )
+        return route.abort()
+
+    page.route("**/*", serve)
+    client = icourse_api.ICourse(page, Config())
+    assert client.catalogue("12")[0]["sub_id"] == "34"
+    meta = client.metadata("12", "34")
+    assert (meta["course_title"], meta["sub_title"]) == ("测试课程", "虚构内容")
+    assert "SIGNED_TEST_ONLY" not in str(meta)
+    assert not client._same_lesson("1", "3")
+    target = tmp_path / "test.mp4"
+    client.download("12", "34", target)
+    assert attempts == 2
+    assert hashlib.sha256(target.read_bytes()).digest() == hashlib.sha256(content).digest()
+    assert not (tmp_path / "cookies").exists()
+    assert len([u for u in pages if "/livingroom" in u]) == 2
+    assert all(u.startswith(icourse_api.BASE + "/") or u == url for u in requests)
+
+
+def test_reject_changed_lesson(page, tmp_path):
+    page.route(
+        "**/*",
+        lambda r: r.fulfill(
+            content_type="text/html", body='<video src="https://example.test/a"></video>'
+        ),
+    )
+    page.goto(icourse_api.livingroom_url("112", "34", "222"))
+    client = icourse_api.ICourse(page, Config())
+    with pytest.raises(DigestError, match="改变"):
+        client._stream("12", "34", tmp_path / "video.mp4")
+
+
+def test_login_redirect_with_mock_browser(page):
+    def route(r):
+        if "/login?" in r.request.url:
+            return r.fulfill(
+                content_type="text/html", body='<a href="https://icourse.fudan.edu.cn/home">登录</a>'
+            )
+        if "/livingroom?" in r.request.url:
+            return r.fulfill(
+                content_type="text/html",
+                body='<script>location.replace("https://login.example.test/login?next=ok")</script>',
+            )
+        if "/home" in r.request.url:
+            return r.fulfill(content_type="text/html", body="welcome")
+        if "/courseapi/" in r.request.url:
+            if not r.request.headers.get("referer", "").endswith("/home"):
+                return r.fulfill(status=401)
+            return r.fulfill(json={"data": {"sub_id": "3", "sub_title": "Test"}})
+        return r.abort()
+
+    page.route("**/*", route)
+    page.add_init_script("""if (location.hostname === 'login.example.test')
+      setTimeout(() => document.querySelector('a').click(), 300)""")
+    client = icourse_api.ICourse(page, Config({"login_timeout": 10}))
+    assert client.metadata("12", "3")["sub_title"] == "Test"
+
+
+def test_cross_lesson_search_offline_and_safe(page, tmp_path):
+    from src import pipeline
+    from src.library import build_library
+
+    errors, network = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: network.append(r.url) if r.url.startswith("http") else None)
+    page.set_viewport_size({"width": 360, "height": 740})
+    for name in ("第一课 #1", "第二课"):
+        source = tmp_path / f"{name}.srt"
+        source.write_text(
+            "1\n00:00:00,000 --> 00:00:02,000\n开场\n\n"
+            "2\n00:00:03,000 --> 00:00:05,000\n权重 </script><script>window.bad=1</script>\n\n",
+            encoding="utf-8",
+        )
+        assert pipeline.main(["--input", str(source), "--output-dir", str(tmp_path)]) == 0
+    library, skipped = build_library(tmp_path)
+    assert not skipped
+    page.goto(library.as_uri())
+    page.keyboard.press("/")
+    page.locator("input").fill("权重")
+    page.locator("mark").first.wait_for()
+    assert page.locator(".hit").count() == 2
+    assert page.evaluate("document.body.scrollWidth <= innerWidth && !window.bad")
+    page.locator("input").fill("unmatched")
+    page.locator("#count").filter(has_text="没有").wait_for()
+    page.keyboard.press("Escape")
+    assert page.locator("article").count() == 2
+    page.locator("input").fill("权重")
+    page.locator(".hit").first.click()
+    page.locator("#seg-1.current").wait_for()
+    assert page.locator("#text").is_visible() and page.url.endswith("#seg-1")
+    assert page.evaluate("!window.bad")
+    assert not network and not errors

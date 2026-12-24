@@ -1,207 +1,209 @@
-"""Fetch the signed MP4 with Python (full control over HTTP headers), then
-transcode the local file with ffmpeg.
+"""Bounded-memory HTTPS transfers and local-only ffmpeg operations."""
 
-Why not let ffmpeg pull HTTP directly?
-- The CDN does Origin-based anti-leech (it returns
-  `Access-Control-Allow-Origin: https://icourse.fudan.edu.cn` and rejects
-  requests that don't send the right Origin). ffmpeg's default HTTP backend
-  does not send `Origin`, so it gets 403.
-- ffmpeg may probe with `Range: bytes=0-` which historically was 403'd too.
-- Splitting fetch/transcode also lets us cache the .mp4 between transcription
-  reruns (e.g. tweaking summarization prompts without re-downloading 2.6 GB).
-
-The downside is one big disk write. For a ~2.5h 1080p lecture that's ~2-3 GB,
-which is fine on D:\\.
-"""
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
-import sys
 import time
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-import requests
+from .common import DigestError, atomic_path, log
+from .config import Config
 
-from .auth import load_cookie_header
-from .config import Config, load_config
-
-
-_BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
-)
-
-
-def _session(cookie: str, referer: str) -> requests.Session:
-    s = requests.Session()
-    # trust_env=False is critical to bypass Clash (system proxy on 127.0.0.1:7890)
-    # which doesn't have the VPN route to icourse.fudan.edu.cn and would 503.
-    s.trust_env = False
-    s.headers.update({
-        "User-Agent": _BROWSER_UA,
-        "Accept": "*/*",
-        "Accept-Encoding": "identity",  # don't gzip a 2.6 GB MP4
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-        "Referer": referer,
-        "Origin": "https://icourse.fudan.edu.cn",
-        "Cookie": cookie,
-        "Sec-Fetch-Site": "same-origin",
-        "Sec-Fetch-Mode": "no-cors",
-        "Sec-Fetch-Dest": "video",
-        "Connection": "keep-alive",
-    })
-    return s
+MEDIA_EXTENSIONS = {
+    ".mp4",
+    ".mkv",
+    ".m4v",
+    ".mov",
+    ".webm",
+    ".avi",
+    ".flv",
+    ".ts",
+    ".wav",
+    ".mp3",
+    ".mpga",
+    ".oga",
+    ".opus",
+    ".ogg",
+    ".m4a",
+    ".flac",
+    ".aac",
+    ".wma",
+}
+_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# No playlists, concat demuxer, network protocols, or references to neighboring files.
+_FORMATS = "mov,matroska,webm,avi,flv,mpeg,mpegts,mp3,wav,ogg,flac,aac,asf"
 
 
-def _content_length(session: requests.Session, url: str) -> int:
-    """Cheap HEAD to learn the expected size. Falls back to 0 if HEAD is blocked."""
-    try:
-        r = session.head(url, allow_redirects=True, timeout=30)
-        if r.status_code == 200:
-            cl = r.headers.get("Content-Length")
-            return int(cl) if cl else 0
-    except requests.RequestException:
-        pass
-    return 0
+def ffmpeg(cfg: Config) -> str:
+    setting = cfg["ffmpeg_path"]
+    if setting not in ("auto", "ffmpeg"):
+        executable = cfg.path(setting)
+        if executable.is_file():
+            return str(executable)
+        raise DigestError("找不到 ffmpeg_path 指定的程序，请检查配置或改为 auto。")
+    if setting == "auto":
+        try:
+            from imageio_ffmpeg import get_ffmpeg_exe
 
-
-def _download_mp4(
-    session: requests.Session,
-    url: str,
-    target: Path,
-) -> int:
-    """Stream the MP4 to `target`. Returns bytes written."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    expected = _content_length(session, url)
-    # If a complete file already exists, skip the network entirely.
-    if target.exists() and expected > 0 and target.stat().st_size == expected:
-        print(f"[download] reusing cached MP4 ({expected/1024/1024:.0f} MB): {target.name}", flush=True)
-        return expected
-
-    if target.exists():
-        target.unlink()
-
-    print(f"[download] GET signed URL...", flush=True)
-    with session.get(url, stream=True, allow_redirects=True, timeout=(30, 300)) as r:
-        if r.status_code != 200:
-            raise RuntimeError(
-                f"unexpected status {r.status_code} downloading signed video URL. "
-                f"It may be IP-locked, expired, or the cookie is stale.\n"
-                f"  body preview: {r.text[:300] if r.text else '(empty)'}"
+            return get_ffmpeg_exe()
+        except (ImportError, RuntimeError):
+            pass
+    # Some Python toolchains shadow the system binary with an obsolete ffmpeg.
+    for folder in os.get_exec_path():
+        candidate = shutil.which("ffmpeg", path=folder)
+        if not candidate:
+            continue
+        try:
+            info = subprocess.check_output(
+                [candidate, "-version"], timeout=5, stderr=subprocess.DEVNULL, creationflags=_FLAGS
             )
-        total = int(r.headers.get("Content-Length", expected) or 0)
-        print(
-            f"[download] streaming {total/1024/1024:.0f} MB → {target.name}",
-            flush=True,
-        )
-        written = 0
-        last_report = 0.0
-        start = time.monotonic()
-        with target.open("wb") as f:
-            for chunk in r.iter_content(chunk_size=1 << 20):  # 1 MB chunks
+            match = re.search(rb"libavformat\s+(\d+)", info)
+            if match and int(match[1]) >= 58:
+                return str(Path(candidate).resolve())
+        except (OSError, subprocess.SubprocessError):
+            continue
+    raise DigestError("没有找到可用的 FFmpeg，请安装 .[asr] 或指定 ffmpeg_path。")
+
+
+def check_https(url: str) -> None:
+    try:
+        parts = urlsplit(url)
+        if (
+            parts.scheme == "https"
+            and parts.hostname
+            and parts.username is None
+            and parts.port != 0
+            and "\\" not in url
+            and not re.search(r"[\x00-\x20]", url)
+        ):
+            return
+    except ValueError:
+        pass
+    raise DigestError("媒体直链须为 HTTPS，不能含用户名、密码或空白。")
+
+
+class NoRedirect(HTTPRedirectHandler):
+    """Never auto-forward sensitive requests. Media redirects are checked individually."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def write_media(target: Path, chunks: Iterable[bytes], length: int = 0) -> None:
+    last = time.monotonic()
+    written = 0
+    with atomic_path(target) as temp:
+        with temp.open("wb") as stream:
+            for chunk in chunks:
                 if not chunk:
                     continue
-                f.write(chunk)
-                written += len(chunk)
-                now = time.monotonic()
-                # Throttle progress prints to once every 2 s.
-                if now - last_report >= 2.0:
-                    elapsed = max(now - start, 0.001)
-                    rate = written / 1024 / 1024 / elapsed
-                    pct = (written / total * 100) if total else 0
-                    print(
-                        f"[download]   {written/1024/1024:7.0f} / {total/1024/1024:.0f} MB "
-                        f"({pct:5.1f}%, {rate:.1f} MB/s)",
-                        flush=True,
-                    )
-                    last_report = now
-
-    elapsed = max(time.monotonic() - start, 0.001)
-    print(
-        f"[download] done {written/1024/1024:.0f} MB in {elapsed:.0f}s "
-        f"({written/1024/1024/elapsed:.1f} MB/s)",
-        flush=True,
-    )
-    return written
+                if not written and chunk[:128].lstrip().lower().startswith(
+                    (b"<!doctype", b"<html", b"#extm3u", b"<?xml", b"{")
+                ):
+                    raise DigestError("收到网页或清单，请确认登录状态并使用可直接访问的音视频文件。")
+                written += stream.write(chunk)
+                if time.monotonic() - last >= 3:
+                    pct = f" · {written / length:.0%}" if length else ""
+                    log(f"[下载] {written / 1048576:.1f} MiB{pct}")
+                    last = time.monotonic()
+        if not written or (length and written != length):
+            raise DigestError(f"下载不完整（收到 {written} 字节，预期 {length}），请重试。")
 
 
-def extract_audio(
-    signed_url: str,
-    referer: str,
-    output_path: Path,
-    *,
-    cfg: Config | None = None,
-    audio_codec: str = "libopus",
-    sample_rate: int = 16000,
-    bitrate: str = "32k",
-    overwrite: bool = True,
-    keep_video: bool = False,
-) -> Path:
-    """Download the signed MP4 to a sibling .mp4 file, transcode audio with
-    ffmpeg, then delete the MP4 unless `keep_video=True`.
-
-    For Opus output use .opus or .ogg extension. For raw WAV use audio_codec="pcm_s16le".
-    """
-    cfg = cfg or load_config()
-    cookie = load_cookie_header(cfg)
-    ffmpeg = str(cfg.ffmpeg_path)
-
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    if output_path.exists() and not overwrite:
-        return output_path
-
-    # Step 1: download the .mp4 alongside the audio file. Naming it `video.mp4`
-    # (not `audio.mp4`) makes it obvious in the output dir.
-    mp4_path = output_path.parent / "video.mp4"
-    session = _session(cookie, referer)
-    _download_mp4(session, signed_url, mp4_path)
-
-    # Step 2: transcode local MP4 → small audio file.
-    cmd = [
-        ffmpeg,
-        "-hide_banner",
-        "-loglevel", "warning",
-        "-y" if overwrite else "-n",
-        "-i", str(mp4_path),
-        "-vn",
-        "-ar", str(sample_rate),
-        "-ac", "1",
-        "-c:a", audio_codec,
-    ]
-    if audio_codec == "libopus":
-        cmd += ["-b:a", bitrate, "-application", "voip"]
-    cmd += [str(output_path), "-stats"]
-
-    print(f"[transcode] {mp4_path.name} → {output_path.name}", flush=True)
+def download_https(url: str, target: Path) -> None:
+    """Direct file only. Do not read browser state, .netrc or environment proxies."""
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     try:
-        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=sys.stderr)
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError(
-            f"ffmpeg failed (exit {e.returncode}) while transcoding local mp4; "
-            f"the .mp4 has been kept for inspection at {mp4_path}"
-        ) from e
+        for _ in range(6):
+            check_https(url)
+            req = Request(url, headers={"User-Agent": "Fudan-Digest/2", "Accept-Encoding": "identity"})
+            try:
+                response = opener.open(req, timeout=90)
+            except HTTPError as exc:
+                with exc:
+                    if exc.code in {301, 302, 303, 307, 308} and exc.headers.get("Location"):
+                        url = urljoin(url, exc.headers["Location"])
+                        continue
+                    raise DigestError(
+                        f"媒体下载 HTTP {exc.code}，请检查直链有效期和访问权限。"
+                    ) from None
+            with response:
+                if response.status != 200 or response.headers.get_content_type().startswith("text/"):
+                    raise DigestError("需要完整的媒体文件，普通网页请先取得获准的文件或字幕。")
+                length = int(response.headers.get("Content-Length") or 0)
+                write_media(target, iter(lambda stream=response: stream.read(1 << 20), b""), length)
+                return
+        raise DigestError("媒体链接重定向次数过多，请使用最终文件地址。")
+    except DigestError:
+        raise
+    except Exception:
+        raise DigestError("无法完成 HTTPS 下载，请检查网络、直链和可用磁盘空间。") from None
 
-    size = output_path.stat().st_size if output_path.exists() else 0
-    print(
-        f"[transcode] done: {output_path} ({size/1024/1024:.1f} MB)",
-        flush=True,
+
+def _decode(cfg: Config, source: Path) -> list[str]:
+    return [
+        ffmpeg(cfg),
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-xerror",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        _FORMATS,
+        "-i",
+        str(source.resolve()),
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-sn",
+        "-dn",
+        "-map_metadata",
+        "-1",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+    ]
+
+
+def extract_audio(source: Path, target: Path, cfg: Config) -> None:
+    codec = (
+        ["-c:a", "libopus", "-b:a", "32k", "-application", "voip"]
+        if target.suffix == ".opus"
+        else ["-c:a", "pcm_s16le"]
     )
+    log(f"[音轨] FFmpeg → {target.name}")
+    with atomic_path(target) as temp:
+        result = subprocess.run(
+            [*_decode(cfg, source), *codec, "-y", str(temp)], capture_output=True, creationflags=_FLAGS
+        )
+        if result.returncode or temp.stat().st_size < 80:
+            raise DigestError(
+                "FFmpeg 提取失败。请检查音轨、文件完整性和编码器，或重试 --audio-format wav。"
+            )
 
-    # Step 3: delete the big .mp4 unless caller asked to keep it.
-    if not keep_video and mp4_path.exists():
+
+@contextmanager
+def pcm_stream(audio: Path, cfg: Config) -> Iterator:
+    """Yield a pipe, not the whole decoded lecture. Close the child even on Ctrl+C."""
+    command = [*_decode(cfg, audio), "-f", "s16le", "-c:a", "pcm_s16le", "pipe:1"]
+    with subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_FLAGS
+    ) as proc:
         try:
-            mp4_path.unlink()
-            print(f"[cleanup] removed {mp4_path.name}", flush=True)
-        except OSError as e:
-            print(f"[cleanup] could not remove {mp4_path}: {e}", flush=True)
-
-    return output_path
-
-
-if __name__ == "__main__":
-    src = sys.argv[1]
-    ref = sys.argv[2]
-    out = Path(sys.argv[3])
-    extract_audio(src, ref, out)
+            yield proc.stdout
+            if proc.wait() != 0:
+                raise DigestError("音轨解码中断，请检查文件完整性。")
+        finally:
+            if proc.poll() is None:
+                proc.kill()

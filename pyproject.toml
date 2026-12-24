@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fudan-pipeline-digest"
+dynamic = ["version"]
+description = "Local lecture transcription and searchable study notes for Fudan icourse, media and subtitles"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "复旦yoki"}]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/yokipan77-gif/fudan_pipeline-digest"
+Issues = "https://github.com/yokipan77-gif/fudan_pipeline-digest/issues"
+
+[project.optional-dependencies]
+asr = ["faster-whisper>=1.2.1,<2", "imageio-ffmpeg>=0.6,<1"]
+browser = ["playwright>=1.50,<2"]
+cuda = ["nvidia-cublas-cu12>=12.4,<13", "nvidia-cudnn-cu12>=9,<10"]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]
+
+[project.scripts]
+fudan-digest = "fudan_digest.pipeline:main"
+fudan-digest-studio = "fudan_digest.studio:main"
+
+[tool.setuptools]
+packages = ["fudan_digest"]
+package-dir = {fudan_digest = "src"}
+
+[tool.setuptools.dynamic]
+version = {attr = "fudan_digest.__version__"}
+
+[tool.setuptools.package-data]
+fudan_digest = ["assets/*", "sample/*.json"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF100"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

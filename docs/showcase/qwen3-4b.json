@@ -1,0 +1,253 @@
+{
+  "schema_version": 2,
+  "meta": {
+    "sub_title": "辛普森悖论",
+    "course_title": "导入字幕"
+  },
+  "transcript_path": "transcript.json",
+  "transcript_id": "ee8cef8cba51e83047c5eda21ec01bcff256b94979ac51e9796e9eef085699a7",
+  "mode": "local",
+  "generation": {
+    "model": "qwen3:4b",
+    "requests": 5,
+    "reported_tokens": 3497
+  },
+  "section_notes": [
+    {
+      "section_title": "复习方法比较",
+      "summary_bullets": [
+        "A组和B组各有110人，A组有39人通过，B组有82人通过。",
+        "A组的总通过率约为35.5%，B组约为74.5%。",
+        "在基础题中，A组的通过率是90%，B组是80%。A组领先10个百分点。"
+      ],
+      "source_ids": [
+        2,
+        3,
+        6
+      ],
+      "concepts": [
+        "通过率",
+        "百分比"
+      ],
+      "examples": [],
+      "open_questions": [],
+      "source_methods": [
+        "suggested",
+        "suggested",
+        "suggested"
+      ],
+      "source_starts": [
+        28.0,
+        62.0,
+        174.0
+      ],
+      "_key": "d8d70db0e8c1fe19d1b8c29c9f4ba9a950f55b0a1114451a0be8221e8c84675d",
+      "_chunk_start": 0.0,
+      "_chunk_end": 188.0,
+      "_checksum": "d72822db60d38725d8083951b5f738c51d3ba2fc7cd45fc2e274c403f5c315f3"
+    },
+    {
+      "section_title": "辛普森悖论与加权平均",
+      "summary_bullets": [
+        "在进阶题中，A 的通过率是 30%，B 是 20%。但当将两组数据合并时，B 的总通过率反而更高。这种现象称为辛普森悖论。",
+        "总通过率的计算需要将各难度下的通过率乘以相应人数占比，再相加。",
+        "A 组中，有 100 人做进阶题，只有 10 人做基础题，导致低通过率的进阶题在加权平均中权重较大。",
+        "B 组中，有 110 人里有 100 人做基础题，两组的加权平均使用了不同的权重。"
+      ],
+      "source_ids": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "concepts": [
+        "辛普森悖论",
+        "加权平均"
+      ],
+      "examples": [],
+      "open_questions": [],
+      "source_methods": [
+        "suggested",
+        "suggested",
+        "suggested",
+        "suggested"
+      ],
+      "source_starts": [
+        263.0,
+        307.0,
+        340.0,
+        381.0
+      ],
+      "_key": "188fd7bb61f0242c00dc50fa73ffe4ea7dbb9b8bdeeddbc470d08131e05a66b4",
+      "_chunk_start": 215.0,
+      "_chunk_end": 398.0,
+      "_checksum": "303c033c6157f01c72e1b48883ab748d4caacc696337cb9800218378aa780b53"
+    },
+    {
+      "section_title": "比较与验证",
+      "summary_bullets": [
+        "通过分子还原验证两组数据的一致性，A 的通过人数为 39，B 为 82，两张表没有矛盾。",
+        "在相同题目难度分布下进行比较时，可以给两组使用相同的权重。",
+        "当目标人群中两种难度各占一半时，A 的标准化通过率为 60%，B 为 50%，A 领先。",
+        "等权是一种假设，实际权重应根据目标人群来选择，不同研究问题可能需要不同比较方式。",
+        "分层结果不能单独证明哪种复习方法提高成绩，学生基础和自主选择仍可能影响结果。"
+      ],
+      "source_ids": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "concepts": [
+        "分子还原",
+        "标准化通过率",
+        "等权假设",
+        "分层结果"
+      ],
+      "examples": [],
+      "open_questions": [],
+      "source_methods": [
+        "suggested",
+        "suggested",
+        "suggested",
+        "suggested",
+        "suggested"
+      ],
+      "source_starts": [
+        427.0,
+        478.0,
+        512.0,
+        560.0,
+        602.0
+      ],
+      "_key": "946e8dadbcc4e745f40d80fb10db478275aa6a56245a0df99a8304fe984e74f7",
+      "_chunk_start": 427.0,
+      "_chunk_end": 618.0,
+      "_checksum": "8bd736d1cb998c8c81bdabf9f765e270be555223cbb482ab7fafd7d6481b528e"
+    },
+    {
+      "section_title": "百分比分析方法",
+      "summary_bullets": [
+        "分析百分比时，应先确定分母，再检查分组，最后明确该结果的应用人群。"
+      ],
+      "source_ids": [
+        1
+      ],
+      "concepts": [
+        "百分比",
+        "分母",
+        "分组",
+        "应用人群"
+      ],
+      "examples": [],
+      "open_questions": [],
+      "source_methods": [
+        "suggested"
+      ],
+      "source_starts": [
+        632.0
+      ],
+      "_key": "721d2184a8a93dfbc39edeb257bc1ffcf0f25ea2739ff60f39a0bd04fd797a78",
+      "_chunk_start": 632.0,
+      "_chunk_end": 646.0,
+      "_checksum": "c8dbe8e8df75e41837fa7e2a2a27cc248d493973655c30495c5448f2a1de6596"
+    }
+  ],
+  "final": {
+    "core_purpose": "本讲旨在帮助学生理解如何正确分析和比较不同复习方法的通过率，避免因分组或权重差异导致的误解，如辛普森悖论。",
+    "overall_summary": "本讲通过比较不同复习方法的通过率，解释了百分比分析的正确方法，强调了分组、权重和应用人群的重要性，并指出分层结果不能单独证明某种方法更优。",
+    "key_concepts": [
+      {
+        "term": "通过率",
+        "explanation": "指在特定条件下通过测试的人数占总人数的比例。"
+      },
+      {
+        "term": "百分比",
+        "explanation": "用于表示比例的数值，分析时需明确分母和分组情况。"
+      },
+      {
+        "term": "辛普森悖论",
+        "explanation": "指在分组数据中某一组表现较好，但合并数据后反而变差的现象。"
+      },
+      {
+        "term": "加权平均",
+        "explanation": "计算总通过率时，需将各难度下的通过率乘以相应人数占比再相加。"
+      },
+      {
+        "term": "分子还原",
+        "explanation": "通过比较实际通过人数来验证两组数据的一致性。"
+      },
+      {
+        "term": "标准化通过率",
+        "explanation": "在相同题目难度分布下，通过调整权重来比较不同组的通过率。"
+      },
+      {
+        "term": "等权假设",
+        "explanation": "假设不同组的权重相同，但实际应根据目标人群选择权重。"
+      },
+      {
+        "term": "分层结果",
+        "explanation": "分层分析结果不能单独证明某种复习方法更优，需结合其他因素。"
+      }
+    ],
+    "key_examples": [
+      "A组和B组各有110人，A组有39人通过，B组有82人通过。",
+      "在进阶题中，A的通过率是30%，B是20%，但合并后B的总通过率更高。",
+      "通过分子还原验证两组数据的一致性，A的通过人数为39，B为82。",
+      "当目标人群中两种难度各占一半时，A的标准化通过率为60%，B为50%。",
+      "分层结果不能单独证明哪种复习方法提高成绩，学生基础和自主选择仍可能影响结果。"
+    ],
+    "self_check_questions": [
+      {
+        "question": "补全原句　两个班各有 ____ 人。A 组有 39 人通过，B 组有 82 人通过。光看这张表，你会推荐哪一种？",
+        "answer": "110",
+        "quote": "两个班各有 110 人。A 组有 39 人通过，B 组有 82 人通过。光看这张表，你会推荐哪一种？",
+        "start": 28.0,
+        "kind": "cloze"
+      },
+      {
+        "question": "补全原句　两种难度下 A 都领先，合起来却是 B 更高。这种组内和总体比较方向反转的现象叫作____。",
+        "answer": "辛普森悖论",
+        "quote": "两种难度下 A 都领先，合起来却是 B 更高。这种组内和总体比较方向反转的现象叫作辛普森悖论。",
+        "start": 263.0,
+        "kind": "cloze"
+      },
+      {
+        "question": "补全原句　把____也能验证。A 的通过人数是 9 加 30 等于 39，B 是 80 加 2 等于 82。两张表没有矛盾。",
+        "answer": "分子还原",
+        "quote": "把分子还原也能验证。A 的通过人数是 9 加 30 等于 39，B 是 80 加 2 等于 82。两张表没有矛盾。",
+        "start": 427.0,
+        "kind": "cloze"
+      }
+    ],
+    "chapter_outline": [
+      {
+        "ts": "00:00",
+        "start": 0.0,
+        "title": "复习方法比较",
+        "abstract": "A组和B组各有110人，A组有39人通过，B组有82人通过。"
+      },
+      {
+        "ts": "03:35",
+        "start": 215.0,
+        "title": "辛普森悖论与加权平均",
+        "abstract": "在进阶题中，A 的通过率是 30%，B 是 20%。但当将两组数据合并时，B 的总通过率反而更高。这种现象称为辛普森悖论。"
+      },
+      {
+        "ts": "07:07",
+        "start": 427.0,
+        "title": "比较与验证",
+        "abstract": "通过分子还原验证两组数据的一致性，A 的通过人数为 39，B 为 82，两张表没有矛盾。"
+      },
+      {
+        "ts": "10:32",
+        "start": 632.0,
+        "title": "百分比分析方法",
+        "abstract": "分析百分比时，应先确定分母，再检查分组，最后明确该结果的应用人群。"
+      }
+    ]
+  },
+  "_key": "6f46c5081a6cdee25eafe1e10b94934fcc492669a8630f582e6b7d6804553abd",
+  "_checksum": "3a9fb3f9acb0aba1a99cff780d7eb8c2869c6244e799d7228f85288cc072b883"
+}
