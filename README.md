@@ -1,7 +1,9 @@
 # Pipeline Digest · 复旦课堂复习笔记
 
 [![Tests](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml)
-[下载 v2.0.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · [中文使用手册](USAGE.md) · [从 v1 升级](docs/MIGRATION.md) · [English](docs/README.en.md) · [MIT](LICENSE)
+**[English overview & quick start](docs/README.en.md)** · [中文使用手册](USAGE.md) · [下载 v2.0.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · [从 v1 升级](docs/MIGRATION.md) · [MIT](LICENSE)
+
+Pipeline Digest turns lecture recordings into searchable offline notes. Transcribe on your own GPU or CPU, add optional AI summaries, and click a timestamp to hear the original explanation. [Try the English example](docs/README.en.md#try-the-english-example) without a Fudan account or API key.
 
 把你获准处理的 **复旦 icourse 回放、本地音视频或已有字幕**，整理成一份可以搜索、回听和自测的离线笔记。
 

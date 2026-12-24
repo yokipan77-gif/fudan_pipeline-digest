@@ -9,7 +9,7 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
-from scripts.showcase import SAMPLE, SHOWCASE
+from scripts.showcase import ENGLISH_SAMPLE, SAMPLE, SHOWCASE, english_report
 from src import __version__
 from src.common import fingerprint, read_json
 from src.jobs import demo
@@ -58,6 +58,12 @@ def main():
     checksum = sample.pop("_checksum")
     check(checksum == fingerprint(sample), "Changed model output snapshot")
     with tempfile.TemporaryDirectory() as temp:
+        english = english_report(Path(temp)).read_text(encoding="utf-8")
+        OfflineReport().feed(english)
+        check(
+            english == ENGLISH_SAMPLE.with_suffix(".html").read_text(encoding="utf-8"),
+            "Rebuild the English example with python -m scripts.showcase",
+        )
         page = demo(Path(temp))
         ai = render_html(
             SHOWCASE / "qwen3-4b.json",
@@ -93,6 +99,8 @@ def main():
                     "install.cmd",
                     "USAGE.md",
                     "docs/MIGRATION.md",
+                    "docs/showcase/simpsons-paradox.en.json",
+                    "docs/showcase/simpsons-paradox.en.html",
                 ):
                     check(required in files, f"Missing source resource: {required}")
             wheel = wheel / f"{dist}-py3-none-any.whl"

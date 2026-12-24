@@ -1,5 +1,6 @@
 include config.example.json requirements.txt start.cmd install.cmd TEST.md USAGE.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
 recursive-include docs *.md *.html *.png
+include docs/showcase/simpsons-paradox.en.json
 recursive-include scripts *.py
 recursive-include tests *.py
 recursive-include src/assets *.html *.css *.svg *.js

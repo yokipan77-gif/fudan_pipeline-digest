@@ -1,50 +1,110 @@
 # Pipeline Digest
 
-[中文](../README.md) · [Release](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · [Download the offline example](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/preview.html)
+[简体中文](../README.md) · [English example](#try-the-english-example) · [Quick start](#quick-start) · [Releases](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases) · [MIT license](../LICENSE)
 
-Turn an authorized Fudan icourse recording, media file, direct HTTPS media link, SRT, WebVTT or timestamped JSON transcript into searchable lecture notes. The CLI runs on Python 3.10+. The interface and summary prompts are in Chinese. English speech recognition is available with `--language en`.
+**Turn a lecture recording into searchable offline notes.** Find a phrase, click its timestamp and listen to the explanation in context. You can also search across a whole course, export Markdown and subtitles, or quiz yourself on the material.
 
-## Try it without a GPU or API key
+Pipeline Digest started as a study tool for Fudan University's icourse platform. **You can use your own videos, audio files or subtitles without a Fudan account.** Speech recognition runs on your computer with faster-whisper, using an NVIDIA GPU or a CPU. For AI summaries, you can run a local model or connect to a cloud service.
+
+## Try the English example
+
+**How can method A beat method B on both tests, yet lose overall?**
+
+In this [fictional statistics lecture](showcase/simpsons-paradox.en.json), searching for `weights` finds five passages. At **06:21**, the lecturer explains why the comparison flips. At **08:32**, giving both tests equal weight changes the result again.
+
+![Pipeline Digest showing five matches for “weights” in an English lecture on Simpson’s paradox. The selected passage at 08:32 compares pass rates of 60% and 50%.](assets/readme-en.png)
+
+1. [Download the repository ZIP](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/heads/main.zip) and unzip it. No installation is required.
+2. Open `docs/showcase/simpsons-paradox.en.html` in a browser.
+3. Press `/`, type `weights` and click `08:32`. Press `Esc` to clear the search.
+
+The example uses a transcript only. Reports made from recordings also let you play the audio.
+
+<details>
+<summary>Why does the comparison flip?</summary>
+
+In group A, 100 of 110 students took the harder test. In group B, 100 of 110 took the easier one. That difference gives B a higher overall pass rate, even though A leads on each test. With a 50/50 mix, the pass rates are 60% for A and 50% for B. This is Simpson's paradox.
+
+</details>
+
+**Language support in v2.0.0.** Use `--language en` for English speech or `--language auto` for detection. The default extractive mode keeps the original wording. The interface and AI summary prompts are in Chinese. The three report tabs are `笔记` (Notes), `逐字稿` (Transcript) and `自测` (Quiz).
+
+## Quick start
+
+### Start with a transcript
+
+Python 3.10+ is enough for this example. It runs offline after cloning, with no extra packages, model downloads or API keys.
 
 ```bash
 git clone https://github.com/yokipan77-gif/fudan_pipeline-digest.git
 cd fudan_pipeline-digest
-python -m src.pipeline --demo --open
-python -m src.pipeline --input lecture.srt --open
+python -m src.pipeline --input docs/showcase/simpsons-paradox.en.json --mode extractive --title "Simpson's paradox" --open
 ```
 
-The demo uses a fictional statistics lesson with curated notes. The first two paths require only Python. On Windows, `start.cmd` launches a Tk desktop interface. Run `install.cmd` first for media processing.
+To use your own captions, replace the JSON file with an SRT or WebVTT file and set your own title.
 
-## Transcribe and summarize
+### Transcribe a recording
 
-Install the optional dependencies in a virtual environment. `asr` includes faster-whisper and imageio-ffmpeg. `browser` uses Playwright with an installed Chrome or Edge browser.
+From the repository root, run `python -m venv .venv` to create a virtual environment. Python 3.12 is recommended. Activate the environment with the command for your shell.
+
+| Shell | Activation command |
+| --- | --- |
+| macOS or Linux (Bash or Zsh) | `source .venv/bin/activate` |
+| Windows PowerShell | `.\.venv\Scripts\Activate.ps1` |
+
+Install the speech recognition tools, check your setup, then replace `lecture.mp4` with your recording.
 
 ```bash
-python -m pip install ".[asr,browser]"
+python -m pip install ".[asr]"
 fudan-digest --doctor
-fudan-digest --input lecture.mp4 --language auto --model small
-fudan-digest --folder lectures --device cpu --model small
+fudan-digest --input "lecture.mp4" --language en --model small --open
 ```
 
-NVIDIA users can add `python -m pip install ".[cuda]"` for CUDA 12 runtime libraries. See the [faster-whisper GPU instructions](https://github.com/SYSTRAN/faster-whisper#gpu) for Linux environment variables. Explicit `--device cuda` fails if the GPU is unusable. The default `auto` selects the available device. Weight downloads may need network access. Point `--model` at a local CTranslate2 directory and use `--local-files-only` to prevent downloads.
+The first run may download model weights. To work offline, point `--model` at a local CTranslate2 model directory and add `--local-files-only`. For NVIDIA acceleration, see the [faster-whisper GPU setup](https://github.com/SYSTRAN/faster-whisper#gpu). The optional `.[cuda]` extra installs the CUDA 12 cuBLAS and cuDNN 9 libraries.
 
-| Mode | Behavior |
-| --- | --- |
-| `extractive` | Select source sentences locally. This is the default. |
-| `transcript` | Skip summarization. |
-| `local` | Send text to an OpenAI-compatible loopback server, by default `http://127.0.0.1:11434/v1` with `qwen3:4b`. Check that the server itself runs locally. |
-| `ai` | Send transcript text and notes to the configured cloud provider. DeepSeek reads `DEEPSEEK_API_KEY`. A custom HTTPS provider uses `DIGEST_API_KEY`. Charges may apply. |
+**Windows desktop.** With Python and Tk installed, run `install.cmd` for media support, then double-click `start.cmd`. You can open `start.cmd` directly for subtitles.
 
-Use `--mode local` or `--mode ai` explicitly, or edit a local copy of [config.example.json](../config.example.json) named `config.json`. Do not commit credentials.
+## Choose a summary mode
 
-For icourse, supply the full authorized HTTPS livingroom URL in quotes. Sign in through the separate window the tool opens. The program does not export a cookie jar. Verify access and permission to store recordings and transmit any text before processing. Arbitrary web pages, DRM and streaming playlists are unsupported.
+| Mode | What you get | Where the text goes |
+| --- | --- | --- |
+| `extractive` (default) | Original passages with timestamps and, where possible, fill-in-the-blank questions | Stays on your computer |
+| `transcript` | Searchable transcript and subtitles | Stays on your computer |
+| `local` | AI summaries, concepts and review questions | A model service on your computer |
+| `ai` | AI notes from DeepSeek or a compatible provider | The configured cloud service, which may charge for requests |
 
-## Review and recover
+To try a local model, start an OpenAI-compatible service. The defaults match an Ollama server at `http://127.0.0.1:11434/v1` with `qwen3:4b` installed. Check whether your service forwards requests elsewhere.
 
-Open `summary.html` and press `/` to search the transcript. Keep the sibling audio file for time-linked playback. A `≈` time is an approximate match. Check the source before relying on model answers. The course index and batch status are in `index.html` and `batch.json`. Batch failures return a non-zero exit code.
+```bash
+fudan-digest --input docs/showcase/simpsons-paradox.en.json --mode local --llm-model qwen3:4b --open
+```
 
-Repeat a command to reuse matching work. `--resume DIR` continues from an existing transcript or audio track. `--render DIR` rebuilds HTML and Markdown without contacting a model. `--migrate DIR` copies a v1 lesson to a separate v2 folder.
+For cloud summaries, set `DEEPSEEK_API_KEY` for DeepSeek or `DIGEST_API_KEY` for a custom HTTPS provider. Copy [config.example.json](../config.example.json) to `config.json` to change models or endpoints. Cloud mode sends transcript text and section notes. Verify that you have permission to share that content.
 
-To search across lectures, run `fudan-digest --library COURSE_DIR --open` on the parent directory of your lesson folders. The new `library.html` includes full transcripts. Keep it private. Selecting a result jumps directly to the relevant line in the original report.
+<details>
+<summary>How do AI notes link back to the lecture?</summary>
 
-See [a real Qwen3 4B run on the fictional example](showcase/qwen3-4b.md), [validation](../TEST.md), [architecture](ARCHITECTURE.md) and [security](../SECURITY.md). This is an independent project by 复旦yoki, released under the [MIT license](../LICENSE).
+The model identifies the sentences that support each point. Pipeline Digest looks up their timestamps in the transcript. A `≈` marks a suggested match for a paraphrase. Check important claims against the recording.
+
+For example, here is an English translation of a note from [a real Qwen3 4B run](showcase/qwen3-4b.md) on the [original Chinese transcript](../src/sample/transcript.json).
+
+> **≈ 10:02** The results within each group alone cannot establish which study method improves performance. Students' prior knowledge and their own choices may still affect the outcome.
+
+</details>
+
+## Review a whole course
+
+- **Batch processing.** Run `fudan-digest --folder "lectures" --language en --model small` to process a folder of recordings or subtitles. Open `index.html` for the results.
+- **Cross-lecture search.** Run `fudan-digest --library "COURSE_DIR" --open` on the folder containing the lesson directories. Select a result to jump to the matching line.
+- **Resume interrupted work.** Repeat the same command to reuse completed steps. Use `--resume "LESSON_DIR"` to continue from an existing transcript or audio file, or `--render "LESSON_DIR"` to rebuild the report after editing the notes. Use `--migrate "V1_LESSON_DIR"` to copy older notes into a new folder.
+- **Keep your files.** Open `summary.html` in a browser. Keep `audio.opus` or `audio.wav` beside it for playback. The output folder also contains Markdown, plain text, SRT, WebVTT and JSON.
+
+## Online recordings and privacy
+
+For an authorized Fudan icourse replay, install `python -m pip install ".[asr,browser]"` and pass the full playback page URL in quotes to `fudan-digest`. Sign in through the separate browser window. For other sites, `--url` accepts direct HTTPS media files. Ordinary webpages, streaming playlists and DRM-protected media are unsupported.
+
+Only process material you have permission to download and transcribe. Lesson reports and `library.html` contain full transcripts. Keep them private and use fictional examples when [reporting an issue](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new/choose).
+
+Pipeline Digest is an independent open-source project by **复旦yoki**. It is unaffiliated with Fudan University.
+
+Further reading in Chinese · [Tests and limitations](../TEST.md) · [Architecture](ARCHITECTURE.md) · [Upgrade from v1](MIGRATION.md) · [Privacy](../SECURITY.md)
