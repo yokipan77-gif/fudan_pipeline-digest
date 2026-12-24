@@ -1,314 +1,409 @@
-"""Render a dark-theme HTML report from summary.json + transcript.json."""
+"""Render a portable, offline notebook. Treat all model and transcript text as untrusted."""
+
 from __future__ import annotations
 
 import html
-import json
+import re
+import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from string import Template
+
+from . import __version__
+from .common import DigestError, fingerprint, read_json, timestamp, write_text
+from .icourse_api import livingroom_url, parse_livingroom_url
+from .transcript import load_transcript, seconds
+
+ASSETS = Path(__file__).with_name("assets")
+MODES = {
+    "demo": "虚构示例",
+    "extractive": "本地原文摘录",
+    "local": "本机 AI",
+    "ai": "云端 AI",
+    "transcript": "仅转写",
+    "legacy": "历史笔记",
+}
 
 
-def _fmt_ts(seconds: float | int | str) -> str:
+def esc(value) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def icon(name: str) -> str:
+    return f'<svg class="icon" aria-hidden="true"><use href="#i-{name}"></use></svg>'
+
+
+def _asset(name: str) -> str:
+    return (ASSETS / name).read_text(encoding="utf-8")
+
+
+def _source_url(meta: dict) -> str:
     try:
-        s = float(seconds)
-    except (TypeError, ValueError):
-        return str(seconds)
-    h = int(s // 3600)
-    m = int((s % 3600) // 60)
-    sec = int(s % 60)
-    return f"{h:02d}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
+        ids = parse_livingroom_url(str(meta.get("source_url") or ""))
+    except DigestError:
+        return ""
+    return livingroom_url(ids["course_id"], ids["sub_id"], ids["tenant_code"])
 
 
-def _esc(x: Any) -> str:
-    return html.escape("" if x is None else str(x), quote=False)
-
-
-CSS = """
-:root {
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-2: #18181b;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #fafafa;
-  --muted: #a1a1aa;
-  --dim: #71717a;
-  --accent: #38bdf8;
-  --accent-dim: rgba(56, 189, 248, 0.12);
-  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  line-height: 1.7; padding: 40px 0 56px;
-  background-image: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56,189,248,0.06), transparent);
-}
-.container { max-width: 780px; margin: 0 auto; padding: 0 28px; }
-.badge {
-  display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
-  padding: 5px 10px; border-radius: 6px;
-  background: var(--accent-dim); border: 1px solid rgba(56,189,248,0.2);
-}
-h1 { font-size: 24px; font-weight: 600; margin: 14px 0 6px; line-height: 1.35; letter-spacing: -0.02em; }
-h2 {
-  font-size: 11px; font-weight: 600; margin: 36px 0 14px;
-  color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em;
-  border: none; padding: 0;
-}
-.meta-row {
-  display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px;
-  font-size: 12px; color: var(--muted);
-}
-.meta-row span {
-  padding: 4px 10px; border-radius: 6px;
-  background: var(--surface); border: 1px solid var(--border);
-}
-.meta-row a { color: var(--accent); text-decoration: none; }
-.card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 10px; padding: 20px 22px; margin: 0;
-}
-.card + .card { margin-top: 12px; }
-.purpose { border-color: rgba(56,189,248,0.18); font-size: 15px; color: #e4e4e7; }
-ul, ol { padding-left: 22px; margin: 0; }
-li { margin: 6px 0; color: #d4d4d8; }
-.outline-track { position: relative; padding-left: 20px; }
-.outline-track::before {
-  content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px;
-  width: 1px; background: linear-gradient(var(--border), transparent);
-}
-.outline-node { position: relative; padding: 14px 0 14px 18px; }
-.outline-node:not(:last-child) { border-bottom: 1px solid var(--border); }
-.outline-marker {
-  position: absolute; left: -20px; top: 20px;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--bg); border: 1.5px solid var(--accent);
-}
-.ts {
-  font-family: var(--mono); font-size: 12px; color: var(--accent);
-  display: block; margin-bottom: 4px;
-}
-.outline-title { font-weight: 600; font-size: 14px; color: var(--text); }
-.outline-abs { color: var(--muted); font-size: 13px; margin-top: 3px; line-height: 1.55; }
-.concepts { display: flex; flex-wrap: wrap; gap: 8px; }
-.tag {
-  font-size: 12px; padding: 6px 12px; border-radius: 8px;
-  background: var(--surface-2); border: 1px solid var(--border); color: #d4d4d8;
-}
-.tag b { color: var(--accent); font-weight: 600; margin-right: 6px; }
-.transcript-toggle, .section-notes-toggle {
-  cursor: pointer; user-select: none; color: var(--accent);
-  font-size: 13px; font-family: var(--mono);
-}
-.transcript-toggle::before, .section-notes-toggle::before { content: "▸ "; }
-.transcript-toggle.open::before, .section-notes-toggle.open::before { content: "▾ "; }
-.transcript {
-  display: none; margin-top: 14px; max-height: 480px; overflow-y: auto;
-  background: var(--surface-2); border-radius: 8px; padding: 14px 16px;
-  font-size: 13px; line-height: 1.65; border: 1px solid var(--border);
-}
-.transcript.open { display: block; }
-.transcript .seg { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
-.transcript .seg:last-child { border-bottom: none; }
-.transcript .seg .ts { display: inline; min-width: 64px; margin-right: 8px; color: var(--dim); }
-footer {
-  color: var(--dim); font-size: 11px; text-align: center; margin-top: 48px;
-  font-family: var(--mono); letter-spacing: 0.02em;
-}
-.section-notes { display: none; margin-top: 14px; }
-.section-notes.open { display: block; }
-.section-note {
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: 8px; padding: 14px 16px; margin: 8px 0;
-}
-.section-note .ts { font-size: 11px; color: var(--dim); }
-.section-note h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
-.section-note ul { font-size: 13px; }
-"""
-
-JS = """
-document.querySelectorAll('.transcript-toggle, .section-notes-toggle').forEach(function(btn){
-  btn.addEventListener('click', function(){
-    var target = document.getElementById(btn.dataset.target);
-    if (!target) return;
-    target.classList.toggle('open');
-    btn.classList.toggle('open');
-  });
-});
-"""
-
-
-def render_html(summary_json_path: Path, transcript_json_path: Path, output_path: Path, meta: dict | None = None) -> Path:
-    summary_json_path = Path(summary_json_path)
-    transcript_json_path = Path(transcript_json_path)
-    output_path = Path(output_path)
-    with summary_json_path.open("r", encoding="utf-8") as f:
-        summary = json.load(f)
-    with transcript_json_path.open("r", encoding="utf-8") as f:
-        transcript = json.load(f)
-
-    meta = meta or summary.get("meta", {}) or {}
-    final = summary.get("final", {}) or {}
-    section_notes = summary.get("section_notes", []) or []
-    segments = transcript.get("segments", []) or []
-
-    course_title = meta.get("course_title") or "未知课程"
-    sub_title = meta.get("sub_title") or "课程录像"
-    lecturer = meta.get("lecturer_name") or meta.get("lecturer") or ""
-    course_code = meta.get("course_code") or ""
-    room_name = meta.get("room_name") or ""
-    start_at = meta.get("start_at")
-    if start_at:
-        try:
-            class_time = datetime.fromtimestamp(int(start_at)).strftime("%Y-%m-%d %H:%M")
-        except Exception:
-            class_time = ""
-    else:
-        class_time = ""
-    duration = transcript.get("duration") or meta.get("duration")
-    duration_str = _fmt_ts(duration) if duration else "—"
-    source_url = meta.get("source_url")
-
-    parts: list[str] = []
-    parts.append('<div class="container">')
-    parts.append('<span class="badge">Pipeline Digest</span>')
-    parts.append(f'<h1>{_esc(course_title)} · {_esc(sub_title)}</h1>')
-
-    meta_bits = []
-    if course_code:
-        meta_bits.append(f"<span>{_esc(course_code)}</span>")
-    if lecturer:
-        meta_bits.append(f"<span>{_esc(lecturer)}</span>")
-    if class_time:
-        meta_bits.append(f"<span>{_esc(class_time)}</span>")
-    if room_name:
-        meta_bits.append(f"<span>{_esc(room_name)}</span>")
-    meta_bits.append(f"<span>{_esc(duration_str)}</span>")
-    if source_url:
-        meta_bits.append(f'<span><a href="{_esc(source_url)}" target="_blank" rel="noopener">source ↗</a></span>')
-    if meta_bits:
-        parts.append(f'<div class="meta-row">{"".join(meta_bits)}</div>')
-
-    if final.get("core_purpose"):
-        parts.append('<h2>课程目的</h2>')
-        parts.append(f'<div class="card purpose">{_esc(final["core_purpose"])}</div>')
-
-    if final.get("overall_summary"):
-        parts.append('<h2>整体概述</h2>')
-        parts.append(f'<div class="card">{_esc(final["overall_summary"])}</div>')
-
-    outline = final.get("chapter_outline") or []
-    if outline:
-        parts.append('<h2>章节大纲</h2><div class="card"><div class="outline-track">')
-        for item in outline:
-            ts = _esc(item.get("ts", ""))
-            title = _esc(item.get("title", ""))
-            abstract = _esc(item.get("abstract", ""))
-            parts.append(
-                '<div class="outline-node"><div class="outline-marker"></div>'
-                f'<span class="ts">{ts}</span>'
-                f'<div class="outline-title">{title}</div>'
-                f'<div class="outline-abs">{abstract}</div></div>'
-            )
-        parts.append('</div></div>')
-
-    concepts = final.get("key_concepts") or []
-    if concepts:
-        parts.append('<h2>关键概念</h2><div class="card"><div class="concepts">')
-        for c in concepts:
-            term = _esc(c.get("term", "")) if isinstance(c, dict) else _esc(c)
-            expl = _esc(c.get("explanation", "")) if isinstance(c, dict) else ""
-            parts.append(f'<div class="tag"><b>{term}</b>{expl}</div>')
-        parts.append('</div></div>')
-
-    examples = final.get("key_examples") or []
-    if examples:
-        parts.append('<h2>例题</h2><div class="card"><ul>')
-        for ex in examples:
-            parts.append(f'<li>{_esc(ex)}</li>')
-        parts.append('</ul></div>')
-
-    questions = final.get("self_check_questions") or []
-    if questions:
-        parts.append('<h2>自测</h2><div class="card"><ol>')
-        for q in questions:
-            parts.append(f'<li>{_esc(q)}</li>')
-        parts.append('</ol></div>')
-
-    notes_lec = final.get("notes_to_lecturer") or []
-    if notes_lec:
-        parts.append('<h2>Notes</h2><div class="card"><ul>')
-        for n in notes_lec:
-            parts.append(f'<li>{_esc(n)}</li>')
-        parts.append('</ul></div>')
-
-    if section_notes:
-        parts.append('<h2>分段笔记</h2><div class="card">')
-        parts.append(
-            '<span class="section-notes-toggle" data-target="sec-notes">展开 · '
-            + str(len(section_notes))
-            + " 段</span>"
+def _chapters(summary: dict, duration: float) -> list[dict]:
+    final = summary["final"]
+    outlines = final.get("chapter_outline") or []
+    chapters = []
+    for i, note in enumerate(summary.get("section_notes") or []):
+        if not isinstance(note, dict) or note.get("_error"):
+            continue
+        title = note.get("section_title") or f"第 {i + 1} 节"
+        start = seconds(note.get("_chunk_start", 0))
+        bullets = note.get("summary_bullets") or []
+        starts, methods = note.get("source_starts") or [], note.get("source_methods") or []
+        points = []
+        for j, bullet in enumerate(bullets):
+            ts = seconds(starts[j]) if j < len(starts) else start
+            label = methods[j] if j < len(methods) else "chapter"
+            points.append((str(bullet), min(ts, duration), label))
+        chapters.append(
+            {
+                "start": min(start, duration),
+                "title": str(title),
+                "points": points,
+                "examples": note.get("examples") or [],
+                "questions": note.get("open_questions") or [],
+                "concepts": note.get("concepts") or [],
+            }
         )
-        parts.append('<div id="sec-notes" class="section-notes">')
-        for sn in section_notes:
-            ts_start = _fmt_ts(sn.get("_chunk_start", 0))
-            ts_end = _fmt_ts(sn.get("_chunk_end", 0))
-            stitle = _esc(sn.get("section_title", ""))
-            parts.append('<div class="section-note">')
-            parts.append(f'<div class="ts">{ts_start} – {ts_end}</div>')
-            parts.append(f'<h4>{stitle}</h4>')
-            bullets = sn.get("summary_bullets") or []
-            if bullets:
-                parts.append('<ul>')
-                for b in bullets:
-                    parts.append(f'<li>{_esc(b)}</li>')
-                parts.append('</ul>')
-            cs = sn.get("concepts") or []
-            if cs:
-                parts.append('<div class="concepts">')
-                for c in cs:
-                    parts.append(f'<span class="tag">{_esc(c)}</span>')
-                parts.append('</div>')
-            parts.append('</div>')
-        parts.append('</div></div>')
+    if not chapters:
+        for item in outlines:
+            if not isinstance(item, dict):
+                continue
+            try:
+                start = seconds(item.get("start", item.get("ts", 0)))
+            except (TypeError, ValueError):
+                start = 0
+            points = [(item["abstract"], start, "chapter")] if item.get("abstract") else []
+            chapters.append(
+                {
+                    "start": min(start, duration),
+                    "title": str(item.get("title") or "章节"),
+                    "points": points,
+                    "examples": [],
+                    "questions": [],
+                    "concepts": [],
+                }
+            )
+    return chapters
 
-    parts.append('<h2>完整转录</h2><div class="card">')
-    parts.append(
-        '<span class="transcript-toggle" data-target="tx">展开 · '
-        + str(len(segments))
-        + " 段</span>"
-    )
-    parts.append('<div id="tx" class="transcript">')
-    for seg in segments:
-        ts = _esc(_fmt_ts(seg.get("start", 0)))
-        text = _esc(seg.get("text", ""))
-        parts.append(f'<div class="seg"><span class="ts">{ts}</span>{text}</div>')
-    parts.append('</div></div>')
 
-    parts.append('<footer>')
-    parts.append(
-        f'{datetime.now().strftime("%Y-%m-%d %H:%M")} · '
-        f'whisper {_esc(transcript.get("model", "?"))} · '
-        f'{_esc(transcript.get("device", "?"))} · deepseek'
-    )
-    parts.append('</footer>')
-    parts.append('</div>')
-
-    body = "\n".join(parts)
-    page = (
-        f"<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'>"
-        f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{_esc(course_title)} · {_esc(sub_title)}</title>"
-        f"<style>{CSS}</style></head>"
-        f"<body>{body}<script>{JS}</script></body></html>"
+def _cue(start: float, method: str = "chapter") -> str:
+    help_text = {"literal": "定位原句", "suggested": "近似定位，需核对原文", "chapter": "定位本节开头"}
+    hint = help_text.get(method, help_text["chapter"])
+    prefix = "≈ " if method == "suggested" else ""
+    return (
+        f'<button class="cue" type="button" data-seek="{start}" title="{hint}" '
+        f'aria-label="{hint} {timestamp(start)}">{prefix}{timestamp(start)}</button>'
     )
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(page, encoding="utf-8")
-    return output_path
+
+def _list(items: list) -> str:
+    return "<ul>" + "".join(f"<li>{esc(item)}</li>" for item in items) + "</ul>"
+
+
+def _format_questions(final: dict) -> list[tuple[str, str]]:
+    rows = []
+    for q in final.get("self_check_questions") or []:
+        if isinstance(q, dict):
+            rows.append((str(q.get("question", "")), str(q.get("answer") or "")))
+        elif q:
+            rows.append((str(q), ""))
+    return rows
+
+
+def _format_concepts(final: dict) -> list[tuple[str, str]]:
+    return [
+        (c.get("term") or "", c.get("explanation") or "") if isinstance(c, dict) else (str(c), "")
+        for c in final.get("key_concepts") or []
+    ]
+
+
+def _markdown(value) -> str:
+    # Keep generated text inert in common Markdown renderers.
+    value = " ".join(str(value).split())
+    return re.sub(r"([\\\[\]_*!\x60|#])", r"\\\1", html.escape(value, quote=False))
+
+
+def markdown(summary: dict, transcript: dict, chapters: list[dict]) -> str:
+    meta = summary["meta"]
+    final = summary["final"]
+    title = _markdown(meta.get("sub_title") or "课堂笔记")
+    course = _markdown(meta.get("course_title") or "")
+    lines = [
+        f"# {title}",
+        "",
+        " · ".join(
+            filter(
+                None,
+                [course, timestamp(transcript["duration"]), MODES.get(summary.get("mode"), "历史笔记")],
+            )
+        ),
+        "",
+    ]
+    if _source_url(meta):
+        lines.extend([f"[返回课程]({_source_url(meta)})", ""])
+    for name in ("core_purpose", "overall_summary"):
+        if final.get(name):
+            lines.extend([_markdown(final[name]), ""])
+    if final.get("key_concepts"):
+        lines += ["## 关键概念", ""]
+        lines += [
+            f"- **{_markdown(term)}**　{_markdown(desc)}" for term, desc in _format_concepts(final)
+        ]
+        lines.append("")
+    if summary.get("mode") in ("ai", "local"):
+        lines += ["> AI 笔记请对照原文。≈ 表示建议位置。", ""]
+    if summary.get("mode") == "legacy" and final.get("chapter_outline"):
+        lines.extend(["## 章节大纲", ""])
+        lines += [
+            f"- {_markdown(c.get('ts', ''))}　{_markdown(c.get('title', ''))}　"
+            f"{_markdown(c.get('abstract', ''))}"
+            for c in final["chapter_outline"]
+            if isinstance(c, dict)
+        ]
+        lines.append("")
+    for chapter in chapters:
+        lines += [f"## {timestamp(chapter['start'])}　{_markdown(chapter['title'])}", ""]
+        for point, start, method in chapter["points"]:
+            approx = "≈ " if method == "suggested" else ""
+            lines.append(f"- [{approx}{timestamp(start)}] {_markdown(point)}")
+        for name, items in (
+            ("术语", chapter["concepts"]),
+            ("例子", chapter["examples"]),
+            ("待思考", chapter["questions"]),
+        ):
+            if items:
+                lines.append(f"- {name}　" + " · ".join(map(_markdown, items)))
+        lines.append("")
+    for title, field in (("课堂例子", "key_examples"), ("补充", "notes_to_lecturer")):
+        if final.get(field):
+            lines += [f"## {title}", "", *["- " + _markdown(e) for e in final[field]], ""]
+    if final.get("self_check_questions"):
+        lines += ["## 自测", ""]
+        for q, a in _format_questions(final):
+            lines += [f"- [ ] {_markdown(q)}"]
+            if a:
+                lines += [f"  - 参考答案　{_markdown(a)}"]
+    if not chapters:
+        lines += ["## 逐字稿", ""]
+        lines += [f"- [{timestamp(s['start'])}] {_markdown(s['text'])}" for s in transcript["segments"]]
+    return "\n".join(lines).strip() + "\n"
+
+
+def _chapter_html(chapters: list[dict]) -> tuple[str, str]:
+    nav, sections = [], []
+    for i, chapter in enumerate(chapters, 1):
+        start, title = chapter["start"], esc(chapter["title"])
+        nav.append(
+            f'<a class="chapter-link" href="#ch-{i}"><span>{i:02}</span>'
+            f"<b>{title}</b><time>{timestamp(start)}</time></a>"
+        )
+        parts = [f'<section class="chapter" id="ch-{i}"><h3><span>{i:02}</span> {title}</h3>']
+        if not chapter["points"]:
+            parts.append(_cue(start))
+        for point, ts, method in chapter["points"]:
+            parts.append(f'<div class="point">{_cue(ts, method)}<p>{esc(point)}</p></div>')
+        if chapter["concepts"]:
+            parts.append(
+                '<div class="terms">'
+                + "".join(f"<span>{esc(x)}</span>" for x in chapter["concepts"])
+                + "</div>"
+            )
+        for name, items in (("本节举例", chapter["examples"]), ("继续思考", chapter["questions"])):
+            if items:
+                parts.append(f"<details><summary>{name}</summary>{_list(items)}</details>")
+        sections.append("".join(parts) + "</section>")
+    return "".join(nav), "".join(sections)
+
+
+def _notes(summary: dict, chapters: list[dict], sections: str) -> str:
+    final = summary["final"]
+    parts = []
+    if final.get("core_purpose") or final.get("overall_summary"):
+        parts.append(f'<section class="lead"><div class="kicker">{icon("focus")} 本讲要点</div>')
+        if final.get("core_purpose"):
+            parts.append(f"<h2>{esc(final['core_purpose'])}</h2>")
+        if final.get("overall_summary"):
+            parts.append(f"<p>{esc(final['overall_summary'])}</p>")
+        parts.append("</section>")
+    if final.get("key_concepts"):
+        parts.append(f'<h2 class="heading">{icon("layers")}关键概念</h2><dl>')
+        for term, desc in _format_concepts(final):
+            parts.append(f"<div><dt>{esc(term)}</dt><dd>{esc(desc)}</dd></div>")
+        parts.append("</dl>")
+    if (
+        summary["mode"] == "legacy"
+        and chapters
+        and summary.get("section_notes")
+        and final.get("chapter_outline")
+    ):
+        outline = [
+            f"{c.get('ts', '')}　{c.get('title', '')}　{c.get('abstract', '')}"
+            for c in final["chapter_outline"]
+            if isinstance(c, dict)
+        ]
+        parts.append(f"<details><summary>原章节大纲</summary>{_list(outline)}</details>")
+    if sections:
+        title = "原文摘录" if summary["mode"] == "extractive" else "章节笔记"
+        parts.append(f'<h2 class="heading">{icon("note")}{title}</h2>')
+        parts.append('<p class="hint">点击时间定位原文。≈ 表示近似位置，请结合上下文核对。</p>')
+        parts.append(sections)
+    for name, field in (("课堂例子", "key_examples"), ("补充", "notes_to_lecturer")):
+        if final.get(field):
+            parts.append(f'<h2 class="heading">{icon("layers")}{name}</h2>{_list(final[field])}')
+    return "".join(parts)
+
+
+def _questions(final: dict) -> str:
+    questions = _format_questions(final)
+    if not questions:
+        return ""
+    parts = [
+        '<div class="mastery"><b id="progress"></b><progress value="0" max="'
+        + str(len(questions))
+        + '" aria-label="自测掌握进度"></progress></div>'
+    ]
+    for i, (question, answer) in enumerate(questions, 1):
+        parts.append(f'<article class="quiz-card"><h3><span>{i:02}</span>{esc(question)}</h3>')
+        if answer:
+            parts.append(f"<details><summary>查看参考答案</summary><p>{esc(answer)}</p>")
+            raw = final["self_check_questions"][i - 1]
+            if isinstance(raw, dict) and raw.get("quote") and "start" in raw:
+                parts.append(
+                    f'<div class="point">{_cue(seconds(raw["start"]), "literal")}'
+                    f"<p>{esc(raw['quote'])}</p></div>"
+                )
+            parts.append("</details>")
+        parts.append(f'<label><input type="checkbox" data-card="{i}"> 我已掌握</label></article>')
+    return "".join(parts)
+
+
+def _player(directory: Path, transcript: dict) -> str:
+    audio = transcript.get("audio_path")
+    if audio not in ("audio.opus", "audio.wav"):
+        audio = next((n for n in ("audio.opus", "audio.wav") if (directory / n).is_file()), None)
+    if not audio or not (directory / audio).is_file():
+        return ""
+    return (
+        f'<div class="player"><audio controls preload="metadata" src="{audio}" aria-label="课程音轨"></audio>'
+        '<label><input type="checkbox" id="follow" checked> 跟读</label>'
+        '<select id="speed" aria-label="播放速度">'
+        + "".join(
+            f'<option value="{n}" {"selected" if n == 1 else ""}>{n}×</option>'
+            for n in (0.75, 1, 1.25, 1.5, 1.75, 2)
+        )
+        + "</select></div>"
+    )
+
+
+def render_html(
+    summary_json_path: Path, transcript_json_path: Path, output_path: Path, meta: dict | None = None
+) -> Path:
+    summary, transcript = read_json(Path(summary_json_path)), load_transcript(Path(transcript_json_path))
+    if (
+        not isinstance(summary, dict)
+        or not isinstance(summary.get("final"), dict)
+        or "_error" in summary["final"]
+    ):
+        raise DigestError("无有效总结。请先用 --resume 重新生成笔记。")
+    expected = fingerprint([transcript["segments"], transcript["duration"]])
+    if summary.get("transcript_id") and summary["transcript_id"] != expected:
+        raise DigestError("笔记与转写内容不匹配。请用 --resume 重新生成笔记。")
+    mode = summary.get("mode") or "legacy"
+    meta = meta or summary.get("meta") or {}
+    summary.update(meta=meta, mode=mode)
+    title = meta.get("sub_title") or "课堂笔记"
+    course = meta.get("course_title") or ""
+    context = "　/　".join(
+        str(item) for item in (meta.get("course_code"), course, meta.get("term_name")) if item
+    )
+    duration = transcript["duration"]
+    segments = transcript["segments"]
+    details = [timestamp(duration), f"{len(segments)} 条转写"]
+    if meta.get("lecturer_name"):
+        details.append(meta["lecturer_name"])
+    try:
+        if meta.get("start_at"):
+            details.append(datetime.fromtimestamp(int(meta["start_at"])).strftime("%Y.%m.%d"))
+    except (ValueError, TypeError, OSError, OverflowError):
+        pass
+    chapters = _chapters(summary, duration)
+    nav, sections = _chapter_html(chapters)
+    notes = _notes(summary, chapters, sections)
+    quiz = _questions(summary["final"])
+    tabs = []
+    for name, label, count, visible in (
+        ("notes", "笔记", 0, notes),
+        ("text", "逐字稿", len(segments), True),
+        ("quiz", "自测", len(_format_questions(summary["final"])), quiz),
+    ):
+        if visible:
+            badge = f"<span>{count}</span>" if count else ""
+            tabs.append(
+                f'<button type="button" data-tab="{name}" aria-controls="{name}">{label}{badge}</button>'
+            )
+    source = _source_url(meta)
+    backlink = (
+        f'<a class="source" href="{esc(source)}" target="_blank" rel="noreferrer noopener">'
+        f"回到课程 {icon('external')}</a>"
+        if source
+        else ""
+    )
+    lines = [
+        f'<div class="segment" data-start="{s["start"]}" data-end="{s["end"]}" id="seg-{s["i"]}">'
+        f"{_cue(s['start'], 'literal')}<p>{esc(s['text'])}</p></div>"
+        for s in segments
+    ]
+    body_md = markdown(summary, transcript, chapters)
+    directory = Path(output_path).parent
+    engine = (summary.get("generation") or {}).get("model") or ""
+    footer = " · ".join(
+        esc(s)
+        for s in (
+            f"Pipeline Digest {__version__}",
+            transcript.get("model"),
+            transcript.get("device"),
+            engine,
+        )
+        if s
+    )
+    html_text = Template(_asset("report.html")).substitute(
+        title=esc(title),
+        context=esc(context),
+        meta=" · ".join(map(esc, details)),
+        css=_asset("report.css"),
+        js=_asset("report.js"),
+        icons=_asset("icons.svg"),
+        mode=esc(MODES.get(mode, "笔记")),
+        nav=nav,
+        source=backlink,
+        tabs="".join(tabs),
+        count=len(chapters),
+        notes=notes,
+        quiz=quiz,
+        transcript="".join(lines),
+        footer=footer,
+        player=_player(directory, transcript),
+        md=esc(body_md),
+        key=fingerprint([expected, _format_questions(summary["final"])])[:20],
+        notice="内容为虚构教学示例，逐字稿仅展示节选。"
+        if mode == "demo"
+        else "AI 笔记和参考答案可能有误，请对照原文核实。"
+        if mode in ("ai", "local", "legacy")
+        else "根据原文自动选句，未调用大语言模型。"
+        if mode == "extractive"
+        else "本页仅含转写与检索。",
+    )
+    write_text(Path(output_path).with_suffix(".md"), body_md)
+    write_text(Path(output_path), html_text)
+    return Path(output_path)
 
 
 if __name__ == "__main__":
-    import sys
-    render_html(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    render_html(*[Path(arg) for arg in sys.argv[1:4]])

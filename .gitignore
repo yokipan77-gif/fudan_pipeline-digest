@@ -1,30 +1,67 @@
-# Secrets & local config
+# Credentials and private course data
 config.json
+config.*.local.json
 .env
 .env.*
-
-# Runtime artifacts (never publish)
 cookies/
 output/
 cache/
 logs/
 *.log
+*.part
+*.partial
+*.mp4
+*.mkv
+*.opus
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.srt
+*.vtt
+transcript.json
+transcript.txt
+section_notes.json
+summary.json
+summary.html
+summary.md
+!src/sample/summary.json
+!src/sample/transcript.json
+meta.json
+state.json
+batch.json
+profile/
+user-data/
+.checkpoints/
+.digest.lock
+.media-*/
+.tmp-*
+*.gguf
+*.safetensors
+*.aac
+*.wma
+*.flac
+*.avi
+*.mov
+*.ogg
+*.m4v
+*.flv
+*.oga
+*.mpga
+*.ts
 
-# Python
+# Development
 __pycache__/
 *.py[cod]
 *.egg-info/
-.venv/
+.venv*/
 venv/
-
-# OS / IDE
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+build/
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-
-# Accidental dumps
-*.mp4
-*.opus
-*.wav
-section_notes.json.partial

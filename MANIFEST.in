@@ -1,0 +1,4 @@
+include config.example.json requirements.txt start.cmd TEST.md USAGE.md
+recursive-include tests *.py
+recursive-include src/assets *.html *.css *.svg *.js
+include src/sample/summary.json src/sample/transcript.json

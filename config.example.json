@@ -1,25 +1,27 @@
 {
-  "_comment": "Copy to config.json and fill in secrets. Use absolute paths on Windows.",
-
-  "deepseek_api_key": "sk-...",
-  "deepseek_base_url": "https://api.deepseek.com",
-  "deepseek_summary_model": "deepseek-chat",
-  "deepseek_reasoner_model": "deepseek-reasoner",
-
-  "ffmpeg_path": "ffmpeg",
-
-  "whisper_model": "large-v3",
-  "whisper_device": "cuda",
-  "whisper_compute_type": "float16",
-  "whisper_batch_size": 16,
-  "whisper_language": "zh",
-
-  "cdp_proxy_url": "http://localhost:3456",
-  "chrome_devtools_port": 9222,
-  "chrome_user_data_dir": "",
-
+  "mode": "extractive",
   "output_dir": "./output",
   "cache_dir": "./cache",
-
+  "ffmpeg_path": "auto",
+  "whisper_model": "large-v3",
+  "whisper_device": "auto",
+  "whisper_compute_type": "auto",
+  "whisper_batch_size": 8,
+  "whisper_language": "zh",
+  "whisper_block_seconds": 600,
+  "local_files_only": false,
+  "deepseek_base_url": "https://api.deepseek.com",
+  "deepseek_summary_model": "deepseek-flash",
+  "local_base_url": "http://127.0.0.1:11434/v1",
+  "local_model": "qwen3:4b",
+  "json_mode": true,
+  "window_seconds": 480,
+  "chunk_chars": 4800,
+  "reduce_chars": 12000,
+  "summary_workers": 1,
+  "api_attempts": 3,
+  "deepseek_read_timeout": 300,
+  "browser": "chrome",
+  "login_timeout": 180,
   "tenant_code": "222"
 }
