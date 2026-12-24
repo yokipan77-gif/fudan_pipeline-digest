@@ -34,6 +34,33 @@ def prepare_cuda() -> None:
         os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
 
 
+def missing_cuda_libraries() -> list[str]:
+    """Win32 CUDA libraries have to be discoverable before the first CT2 inference."""
+    if sys.platform != "win32":
+        return []
+    from ctypes.util import find_library
+
+    prepare_cuda()
+    return [lib for lib in ("cublas64_12", "cudnn64_9") if not find_library(lib)]
+
+
+def select_device(requested: str, count: int) -> str:
+    if requested == "cpu":
+        return "cpu"
+    if not count:
+        if requested == "cuda":
+            raise DigestError("未检测到 CUDA 设备，请检查驱动或使用 --device cpu。")
+        return "cpu"
+    missing = missing_cuda_libraries()
+    if missing:
+        notice = "找不到 " + "、".join(missing) + '，请安装 ".[cuda]" 并重新启动。'
+        if requested == "cuda":
+            raise DigestError(notice)
+        log(f"[转写] {notice} 本次 auto 使用 CPU。")
+        return "cpu"
+    return "cuda"
+
+
 def resolve_model(cfg: Config) -> str:
     model = cfg["whisper_model"]
     local = cfg.path(model)
@@ -60,11 +87,13 @@ def asr_settings(cfg: Config) -> dict:
             "whisper_device",
             "whisper_compute_type",
             "whisper_language",
+            "whisper_hotwords",
+            "word_timestamps",
             "whisper_batch_size",
             "whisper_block_seconds",
         )
     }
-    settings.update({"model": model, "version": 2})
+    settings.update({"model": model, "version": 3})
     if Path(model).is_dir():
         settings["files"] = {
             file.name: [file.stat().st_size, file.stat().st_mtime_ns]
@@ -121,11 +150,12 @@ class Engine:
             from faster_whisper.utils import download_model
         except (ImportError, OSError):
             raise DigestError('缺少语音依赖，请运行 python -m pip install ".[asr]"。') from None
-        if self.device == "auto":
+        if self.device != "cpu":
             try:
-                self.device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
+                count = ctranslate2.get_cuda_device_count()
             except RuntimeError:
-                self.device = "cpu"
+                count = 0
+            self.device = select_device(self.device, count)
         if self.compute == "auto":
             self.compute = "float16" if self.device == "cuda" else "int8"
         if self.device == "cpu" and self.compute in ("float16", "int8_float16"):
@@ -152,7 +182,9 @@ class Engine:
                     model = download_model(model, cache_dir=root)
                 except Exception:
                     raise DigestError("模型下载失败，请检查模型名称、网络或指定本机模型目录。") from None
-        log(f"[转写] {Path(model).name} · {self.device} / {self.compute} · batch {self.batch}")
+        log(
+            f"[转写] {Path(self.cfg['whisper_model']).name} · {self.device} / {self.compute} · batch {self.batch}"
+        )
         model_obj = WhisperModel(
             model, device=self.device, compute_type=self.compute, local_files_only=True
         )
@@ -174,7 +206,9 @@ class Engine:
                     beam_size=5,
                     vad_filter=True,
                     batch_size=self.batch,
-                    word_timestamps=False,
+                    without_timestamps=False,
+                    word_timestamps=self.cfg["word_timestamps"],
+                    hotwords=self.cfg["whisper_hotwords"] or None,
                 )
                 segments = []
                 for seg in iterator:

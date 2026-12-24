@@ -18,7 +18,7 @@ Repository = "https://github.com/yokipan77-gif/fudan_pipeline-digest"
 Issues = "https://github.com/yokipan77-gif/fudan_pipeline-digest/issues"
 
 [project.optional-dependencies]
-asr = ["faster-whisper>=1.1.1,<2", "imageio-ffmpeg>=0.6,<1"]
+asr = ["faster-whisper>=1.2.1,<2", "imageio-ffmpeg>=0.6,<1"]
 browser = ["playwright>=1.50,<2"]
 cuda = ["nvidia-cublas-cu12>=12.4,<13", "nvidia-cudnn-cu12>=9,<10"]
 dev = ["pytest>=8,<10", "ruff>=0.14,<1", "build>=1,<2"]

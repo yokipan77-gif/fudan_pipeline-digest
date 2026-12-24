@@ -12,7 +12,7 @@ from . import __version__
 from .common import DigestError, log
 from .config import Config
 from .download import ffmpeg
-from .transcribe import prepare_cuda, resolve_model
+from .transcribe import prepare_cuda, resolve_model, select_device
 
 
 def diagnose(cfg: Config) -> int:
@@ -53,9 +53,12 @@ def diagnose(cfg: Config) -> int:
                 f"[转写] faster-whisper {faster_whisper.__version__} · CTranslate2 {ctranslate2.__version__}"
                 f" · 可见 CUDA 设备 {count} 台"
             )
-            if cfg["whisper_device"] == "cuda" and not count:
+            try:
+                device = select_device(cfg["whisper_device"], count)
+                log(f"[设备] 预计使用 {device}")
+            except DigestError as exc:
                 errors += 1
-                log("[!] 指定了 CUDA 但未检测到设备。可选 --device cpu --compute-type int8。")
+                log(f"[!] {exc}")
             model = resolve_model(cfg)
             if Path(model).is_dir():
                 log(f"[模型] 本地目录 {Path(model).name}")
@@ -69,7 +72,11 @@ def diagnose(cfg: Config) -> int:
             log("[!] 语音依赖或本地模型无法加载，请核对安装和模型目录。")
             errors += 1
     else:
-        log("[可选] 未安装语音依赖，转写文件需要 .[asr]。")
+        if cfg["whisper_device"] == "cuda":
+            errors += 1
+            log("[!] 未安装语音依赖，无法检测指定的 CUDA 设备，请安装 .[asr]。")
+        else:
+            log("[可选] 未安装语音依赖，转写文件需要 .[asr]。")
     if importlib.util.find_spec("playwright"):
         log(f"[icourse] 已安装 Playwright · 浏览器 {cfg['browser']}（未启动）")
     else:

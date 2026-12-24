@@ -20,6 +20,8 @@ DEFAULTS: dict[str, Any] = {
     "whisper_compute_type": "auto",
     "whisper_batch_size": 8,
     "whisper_language": "zh",
+    "whisper_hotwords": "",
+    "word_timestamps": False,
     "whisper_block_seconds": 600,
     "local_files_only": False,
     "deepseek_base_url": "https://api.deepseek.com",
@@ -69,7 +71,12 @@ class Config:
             if self[name] not in options:
                 raise DigestError(f"{name} 请选择 {' / '.join(options)}。")
         for name, default in DEFAULTS.items():
-            if isinstance(default, str) and (not isinstance(self[name], str) or not self[name].strip()):
+            if name == "whisper_hotwords":
+                if not isinstance(self[name], str) or len(self[name]) > 400:
+                    raise DigestError("课程术语提示必须是 400 字以内的字符串。")
+            elif isinstance(default, str) and (
+                not isinstance(self[name], str) or not self[name].strip()
+            ):
                 raise DigestError(f"{name} 必须是非空字符串。")
             if isinstance(default, bool) and not isinstance(self[name], bool):
                 raise DigestError(f"{name} 必须是 true 或 false。")

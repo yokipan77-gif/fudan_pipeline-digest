@@ -96,4 +96,6 @@ def run_batch(runner: Runner, root: Path, jobs: list[tuple[Source, str]]) -> tup
             _index(root, rows)
     failed = sum(row["status"] == "failed" for row in rows)
     log(f"[批量] 成功 {len(rows) - failed}，失败 {failed}。详情见 batch.json。")
+    if len(rows) > failed:
+        log(f'[检索] 在本机查找各节原文可用 --library "{root}"。索引将包含逐字稿全文。')
     return root / "index.html", failed

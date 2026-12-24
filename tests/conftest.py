@@ -5,6 +5,14 @@ import pytest
 from src.common import write_json
 
 
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    """Never inherit a contributor's config, output paths or credentials."""
+    monkeypatch.chdir(tmp_path)
+    for name in ("DEEPSEEK_API_KEY", "DIGEST_API_KEY", "DIGEST_LOCAL_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def sample():
     return Path(__file__).resolve().parents[1] / "src" / "sample"

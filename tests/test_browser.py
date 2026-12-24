@@ -164,3 +164,39 @@ def test_login_redirect_with_mock_browser(page):
       setTimeout(() => document.querySelector('a').click(), 300)""")
     client = icourse_api.ICourse(page, Config({"login_timeout": 10}))
     assert client.metadata("12", "3")["sub_title"] == "Test"
+
+
+def test_cross_lesson_search_offline_and_safe(page, tmp_path):
+    from src import pipeline
+    from src.library import build_library
+
+    errors, network = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: network.append(r.url) if r.url.startswith("http") else None)
+    page.set_viewport_size({"width": 360, "height": 740})
+    for name in ("第一课 #1", "第二课"):
+        source = tmp_path / f"{name}.srt"
+        source.write_text(
+            "1\n00:00:00,000 --> 00:00:02,000\n开场\n\n"
+            "2\n00:00:03,000 --> 00:00:05,000\n权重 </script><script>window.bad=1</script>\n\n",
+            encoding="utf-8",
+        )
+        assert pipeline.main(["--input", str(source), "--output-dir", str(tmp_path)]) == 0
+    library, skipped = build_library(tmp_path)
+    assert not skipped
+    page.goto(library.as_uri())
+    page.keyboard.press("/")
+    page.locator("input").fill("权重")
+    page.locator("mark").first.wait_for()
+    assert page.locator(".hit").count() == 2
+    assert page.evaluate("document.body.scrollWidth <= innerWidth && !window.bad")
+    page.locator("input").fill("unmatched")
+    page.locator("#count").filter(has_text="没有").wait_for()
+    page.keyboard.press("Escape")
+    assert page.locator("article").count() == 2
+    page.locator("input").fill("权重")
+    page.locator(".hit").first.click()
+    page.locator("#seg-1.current").wait_for()
+    assert page.locator("#text").is_visible() and page.url.endswith("#seg-1")
+    assert page.evaluate("!window.bad")
+    assert not network and not errors

@@ -117,6 +117,10 @@ def _format_questions(final: dict) -> list[tuple[str, str]]:
     return rows
 
 
+def report_key(transcript_id: str, final: dict) -> str:
+    return fingerprint([transcript_id, _format_questions(final)])[:20]
+
+
 def _format_concepts(final: dict) -> list[tuple[str, str]]:
     return [
         (c.get("term") or "", c.get("explanation") or "") if isinstance(c, dict) else (str(c), "")
@@ -391,7 +395,7 @@ def render_html(
         footer=footer,
         player=_player(directory, transcript),
         md=esc(body_md),
-        key=fingerprint([expected, _format_questions(summary["final"])])[:20],
+        key=report_key(expected, summary["final"]),
         notice="内容为虚构教学示例，逐字稿仅展示节选。"
         if mode == "demo"
         else "AI 笔记和参考答案可能有误，请对照原文核实。"

@@ -17,6 +17,7 @@ from .config import Config, load_config
 from .doctor import diagnose
 from .download import MEDIA_EXTENSIONS
 from .jobs import Options, Runner, Source, course_root, demo, job_lock, migrate_v1, render
+from .library import build_library
 from .transcript import SUBTITLES
 
 
@@ -45,6 +46,7 @@ def parser() -> argparse.ArgumentParser:
     entry.add_argument("--resume", type=Path, metavar="DIR", help="从已有转写或音轨继续，无需浏览器")
     entry.add_argument("--render", type=Path, metavar="DIR", help="用现有笔记和转写重建 HTML / Markdown")
     entry.add_argument("--migrate", type=Path, metavar="V1_DIR", help="复制并转换单节旧笔记，保留原目录")
+    entry.add_argument("--library", type=Path, metavar="DIR", help="在笔记上级目录创建跨课全文检索页")
     entry.add_argument("--course-id", help="课程 ID，搭配 --sub-id、--all 或 --list")
     course = ap.add_mutually_exclusive_group()
     course.add_argument("--sub-id", help="单节 ID")
@@ -69,6 +71,10 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--compute-type", help="Whisper 精度，如 auto、float16、int8")
     ap.add_argument("--batch-size", type=int, help="Whisper 推理批次大小")
     ap.add_argument("--language", help="语种，如 zh、en 或 auto")
+    ap.add_argument("--hotwords", help="给本地 Whisper 的术语提示，如「辛普森悖论，加权平均」")
+    ap.add_argument(
+        "--word-timestamps", action="store_true", default=None, help="用词级对齐细化字幕边界，增加耗时"
+    )
     ap.add_argument(
         "--local-files-only", action="store_true", default=None, help="禁止下载 Whisper 模型"
     )
@@ -98,6 +104,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         a.resume,
         a.render,
         a.migrate,
+        a.library,
         a.course_id,
     ]
     if sum(map(bool, sources)) != 1:
@@ -106,10 +113,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         ap.error("--course-id 需要且只能搭配 --sub-id、--all 或 --list 之一。")
     if a.limit is not None and (a.limit < 1 or not (a.all or a.folder)):
         ap.error("--limit 是批量模式专用的正整数。")
-    if a.title and (a.folder or a.all or a.list or a.resume or a.render or a.demo or a.migrate):
+    if a.title and (
+        a.folder or a.all or a.list or a.resume or a.render or a.demo or a.migrate or a.library
+    ):
         ap.error("--title 仅用于单条原始输入。")
-    if (a.resume or a.render) and a.output_dir:
-        ap.error("--resume 和 --render 直接处理指定笔记目录，无需 --output-dir。")
+    if (a.resume or a.render or a.library) and a.output_dir:
+        ap.error("--resume、--render 和 --library 直接处理指定目录，无需 --output-dir。")
     if a.resume and a.force_from == "download":
         ap.error("续跑模式不会下载，请使用原始输入命令。")
     if a.skip_summarize and a.force_from == "summary":
@@ -119,7 +128,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def configured(a: argparse.Namespace) -> Config:
     # Demo and render must still work next to a broken config or an expired cloud key.
-    cfg = Config() if (a.demo or a.render) and not a.config else load_config(a.config)
+    cfg = Config() if (a.demo or a.render or a.library) and not a.config else load_config(a.config)
     model = a.model
     if model and Path(model).expanduser().is_dir():
         model = str(Path(model).expanduser().resolve())
@@ -132,6 +141,8 @@ def configured(a: argparse.Namespace) -> Config:
         whisper_compute_type=a.compute_type,
         whisper_batch_size=a.batch_size,
         whisper_language=a.language,
+        whisper_hotwords=a.hotwords,
+        word_timestamps=a.word_timestamps,
         summary_workers=a.workers,
         local_files_only=a.local_files_only,
         tenant_code=a.tenant_code,
@@ -147,6 +158,8 @@ def run(a: argparse.Namespace, cfg: Config) -> tuple[Path | None, int]:
         return None, diagnose(cfg)
     if a.demo:
         return demo(cfg.output_dir), 0
+    if a.library:
+        return build_library(a.library)
     if a.render:
         if not a.render.is_dir():
             raise DigestError("找不到笔记目录。")

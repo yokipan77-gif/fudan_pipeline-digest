@@ -205,4 +205,16 @@
   filter();
   show(panel, false);
   measure();
+  // A library search result can point directly to a transcript line. No autoplay.
+  function followFragment() {
+    const match = /^#seg-([0-9]+)$/.exec(location.hash);
+    if (!match) return;
+    const index = Number(match[1]);
+    if (!rows[index]) return;
+    clearFilter();
+    show('text', false);
+    highlight(index, true);
+  }
+  window.addEventListener('hashchange', followFragment);
+  followFragment();
 })();

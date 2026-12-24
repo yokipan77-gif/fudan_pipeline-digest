@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+$marker
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>跨课检索 · Pipeline Digest</title>
+<style>
+:root{color-scheme:light;--paper:#fcfcfa;--card:#fff;--ink:#172923;--body:#30403c;--soft:#596963;--line:#dbe5dd;--tint:#e9f4ee;--accent:#006b58}
+@media (prefers-color-scheme:dark){
+ :root{color-scheme:dark;--paper:#121b19;--card:#182320;--ink:#f0f7f3;--body:#d5dfda;--soft:#acbcb4;--line:#31413c;--tint:#19362f;--accent:#72dcc1}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--body);font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+header{border-bottom:1px solid var(--line)}
+header div,main{width:min(92%,880px);margin:auto}
+header div{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;padding:16px 0}
+header span{margin-left:auto;color:var(--soft);text-align:right;font-size:13px;font-weight:400}
+main{padding:42px 0 80px}
+h1{margin:0;font-size:clamp(28px,5vw,38px);letter-spacing:-.04em;color:var(--ink)}
+p{margin:5px 0;color:var(--soft);font-size:14px}
+label{display:flex;align-items:center;gap:12px;margin:22px 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+label svg{fill:none;stroke:currentColor;stroke-width:1.8;color:var(--accent)}
+input{width:100%;min-width:0;font:inherit;outline:none;background:none;border:none;color:var(--ink)}
+kbd{font:14px monospace;border:1px solid var(--line);border-radius:4px;padding:3px 7px;color:var(--soft)}
+article{border-bottom:1px solid var(--line);padding:20px 0}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+h2{margin:0;font-size:19px;display:flex;align-items:baseline;gap:14px}
+h2 span{color:var(--soft);font:14px monospace}
+time{font:14px/1.9 monospace;color:var(--accent);white-space:nowrap}
+.hit{display:grid;grid-template-columns:80px 1fr;gap:8px;margin:8px 0;color:var(--body);padding:10px 14px;border-radius:8px;background:var(--tint)}
+mark{background:#ffda76;color:#172923}
+small{color:var(--soft)}
+@media(max-width:520px){main{padding-top:24px}header span{max-width:45%}.hit{display:block}.hit time{display:block}h2{font-size:17px}}
+</style>
+</head>
+<body>
+$icons
+<header><div><svg width="32" height="32" aria-hidden="true"><use href="#i-logo"/></svg>Pipeline Digest<span>$name</span></div></header>
+<main>
+<h1>跨课检索</h1>
+<p>$total 节笔记 · $segments 条原文　此文件包含完整逐字稿，请保存在本机。</p>
+<label><svg width="23" height="23" aria-hidden="true"><use href="#i-search"/></svg><input type="search" placeholder="搜索所有课程的标题和逐字稿" aria-label="检索课程" autocomplete="off"><kbd>/</kbd></label>
+<p id="count" aria-live="polite"></p>
+<section id="list"></section>
+<noscript>请在启用 JavaScript 的浏览器中打开本地索引。</noscript>
+</main>
+<script type="application/json" id="lessons">$data</script>
+<script>
+(() => {
+  'use strict';
+  const lessons = JSON.parse(document.getElementById('lessons').textContent);
+  const search = document.querySelector('input');
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  function add(parent, name, text) {
+    const node = document.createElement(name);
+    if (text) node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    let matches = 0, shown = 0;
+    const group = document.createDocumentFragment();
+    lessons.forEach((lesson, n) => {
+      const hits = [];
+      let found = 0;
+      if (query) lesson.rows.forEach(([time, text], i) => {
+        const position = text.toLowerCase().indexOf(query);
+        if (position < 0) return;
+        found++;
+        if (hits.length < 3) hits.push({time, text, i, position});
+      });
+      if (!found && !(lesson.title + ' ' + lesson.course).toLowerCase().includes(query)) return;
+      shown++;
+      matches += found;
+      const article = add(group, 'article');
+      const title = add(article, 'h2');
+      add(title, 'span', String(n+1).padStart(2,'0'));
+      add(title, 'a', lesson.title + ' ↗').href = lesson.path;
+      add(article, 'p', [lesson.course, lesson.duration, found ? found + ' 条原文' : ''].filter(Boolean).join(' · '));
+      for (const {time, text, i, position} of hits) {
+        const link = add(article, 'a');
+        link.className = 'hit';
+        link.href = lesson.path + '#seg-' + i;
+        add(link, 'time', time);
+        const span = add(link, 'span');
+        const start = Math.max(0, position - 52), end = position + query.length;
+        span.append((start ? '…' : '') + text.slice(start, position));
+        add(span, 'mark', text.slice(position, end));
+        span.append(text.slice(end, end + 96) + (text.length > end + 96 ? '…' : ''));
+      }
+      if (found > hits.length) add(article, 'small', '显示前 3 条，打开本节可搜索全部原文。');
+    });
+    list.replaceChildren(group);
+    count.textContent = query ? (shown ? '匹配 ' + shown + ' 节，命中 ' + matches + ' 条原文' : '没有匹配的内容，请换个关键词。') :
+      '输入关键词，点击原句打开对应节次和时间。';
+  }
+  let timer;
+  search.oninput = () => {clearTimeout(timer); timer=setTimeout(render,110);};
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && document.activeElement !== search) {
+      e.preventDefault(); search.focus(); search.select();
+    } else if (e.key === 'Escape') {
+      clearTimeout(timer); search.value = ''; search.blur(); render();
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

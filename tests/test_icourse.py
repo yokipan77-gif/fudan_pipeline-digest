@@ -7,6 +7,33 @@ from src.common import DigestError
 from src.config import Config
 
 
+def test_cached_course_can_run_offline(tmp_path, monkeypatch):
+    from src import jobs
+    from src.common import write_json
+
+    cfg = Config({"output_dir": str(tmp_path)})
+    source = jobs.Source.icourse("1", "2", "222")
+    directory = source.directory(jobs.course_root(cfg, "1"))
+    write_json(directory / "meta.json", {"sub_title": "cached"})
+    audio = directory / "audio.opus"
+    audio.write_bytes(b"cached")
+    tr = directory / "transcript.json"
+    write_json(tr, {"segments": [{"start": 1, "end": 2, "text": "test"}]})
+    stamp = jobs.fingerprint([source.uid, "opus", "mono16/v2"])
+    audio_key = jobs.fingerprint([jobs.file_id(audio), jobs.transcribe.asr_settings(cfg)])
+    write_json(
+        directory / "state.json",
+        {
+            "source": source.uid,
+            "audio": jobs._record(audio, stamp),
+            "transcript": jobs._record(tr, audio_key),
+        },
+    )
+    monkeypatch.setattr(icourse_api, "connect", lambda cfg: pytest.fail("should not open Chrome"))
+    assert pipeline.main([source.url, "--output-dir", str(tmp_path)]) == 0
+    assert (directory / "summary.html").is_file()
+
+
 @pytest.mark.parametrize(
     "s",
     [

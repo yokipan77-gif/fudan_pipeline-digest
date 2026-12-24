@@ -30,6 +30,10 @@ summary.md
 meta.json
 state.json
 batch.json
+library.html
+!src/assets/library.html
+*.media
+*.bin
 profile/
 user-data/
 .checkpoints/

@@ -10,6 +10,43 @@ from src.jobs import Options, Runner, Source
 from src.transcript import export_transcript
 
 
+def test_windows_gpu_libraries_and_device_policy(monkeypatch):
+    monkeypatch.setattr(transcribe, "missing_cuda_libraries", lambda: ["cublas64_12"])
+    assert transcribe.select_device("auto", 1) == "cpu"
+    assert transcribe.select_device("cpu", 1) == "cpu"
+    with pytest.raises(DigestError, match="cublas"):
+        transcribe.select_device("cuda", 1)
+    monkeypatch.setattr(transcribe, "missing_cuda_libraries", lambda: [])
+    assert transcribe.select_device("auto", 1) == "cuda"
+    assert transcribe.select_device("auto", 0) == "cpu"
+    with pytest.raises(DigestError, match="CUDA"):
+        transcribe.select_device("cuda", 0)
+
+
+def test_hotwords_alignment_and_cache_keys():
+    pytest.importorskip("numpy")
+    cfg = Config({"whisper_device": "cpu", "whisper_hotwords": "辛普森悖论", "word_timestamps": True})
+    assert transcribe.asr_settings(cfg) != transcribe.asr_settings(cfg.override(word_timestamps=False))
+    assert transcribe.asr_settings(cfg) != transcribe.asr_settings(cfg.override(whisper_hotwords=""))
+    engine = transcribe.Engine(cfg)
+
+    def decode(*args, **kw):
+        assert kw["hotwords"] == "辛普森悖论"
+        assert kw["word_timestamps"] and not kw["without_timestamps"]
+        return [], SimpleNamespace(language="zh")
+
+    engine.pipeline = SimpleNamespace(transcribe=decode)
+    engine.recognize(b"\x01\x03" * transcribe.RATE, "zh")
+    with pytest.raises(DigestError, match="400"):
+        Config({"whisper_hotwords": "x" * 401})
+
+
+def test_exact_end_does_not_leave_microblock():
+    pytest.importorskip("numpy")
+    block = b"\x02\x00" * 30 * transcribe.RATE
+    assert list(transcribe.split_pcm(io.BytesIO(block), 30)) == [(0, block)]
+
+
 @pytest.mark.parametrize(
     "url",
     [
