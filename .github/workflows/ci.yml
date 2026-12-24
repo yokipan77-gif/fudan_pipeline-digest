@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, upgrade/v2]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: windows-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check dependency-free demo
+        run: python -S -m src.pipeline --demo
+      - name: Install test tools
+        run: python -m pip install ".[dev]" numpy
+      - name: Lint
+        run: |
+          python -m ruff check src tests
+          python -m ruff format --check src tests
+      - name: Unit tests
+        run: python -m pytest -q --ignore=tests/test_browser.py
+      - name: Build and run installed wheel
+        run: |
+          python -m build
+          python -m pip install --force-reinstall --no-deps --no-index --find-links dist fudan-pipeline-digest
+          fudan-digest --demo --output-dir output/wheel-test
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install headless Chromium
+        run: |
+          python -m pip install ".[dev,browser]"
+          python -m playwright install --with-deps chromium
+      - name: Test local reports and simulated icourse pages
+        run: python -m pytest -q tests/test_browser.py
