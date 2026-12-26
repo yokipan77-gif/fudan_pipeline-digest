@@ -9,11 +9,10 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
-from scripts.showcase import ENGLISH_SAMPLE, SAMPLE, SHOWCASE, english_report
+from scripts.showcase import ENGLISH_SAMPLE, SAMPLE, SHOWCASE, english_report, model_example
 from src import __version__
 from src.common import fingerprint, read_json
 from src.jobs import demo
-from src.render_html import render_html
 
 
 def check(condition, message):
@@ -54,9 +53,13 @@ def main():
                     if not link.startswith(("https://", "http://", "mailto:", "#")):
                         target = file.parent / link.split("#")[0]
                         check(target.exists(), f"Broken link in {name}: {link}")
-    sample = read_json(SHOWCASE / "qwen3-4b.json")
-    checksum = sample.pop("_checksum")
-    check(checksum == fingerprint(sample), "Changed model output snapshot")
+    check(
+        read_json(SAMPLE / ENGLISH_SAMPLE.name) == read_json(ENGLISH_SAMPLE), "Stale English transcript"
+    )
+    for name in ("qwen3-4b.json", "qwen3-4b.en.json"):
+        sample = read_json(SHOWCASE / name)
+        checksum = sample.pop("_checksum")
+        check(checksum == fingerprint(sample), f"Changed model output snapshot {name}")
     with tempfile.TemporaryDirectory() as temp:
         english = english_report(Path(temp)).read_text(encoding="utf-8")
         OfflineReport().feed(english)
@@ -65,13 +68,9 @@ def main():
             "Rebuild the English example with python -m scripts.showcase",
         )
         page = demo(Path(temp))
-        ai = render_html(
-            SHOWCASE / "qwen3-4b.json",
-            SAMPLE / "transcript.json",
-            Path(temp) / "real.html",
-            meta={"sub_title": "辛普森悖论", "course_title": "虚构转写节选 · Qwen3 4B 实跑"},
-        )
-        for report, stem in ((page, "preview"), (ai, "qwen3-4b")):
+        zh = model_example(Path(temp), "zh")
+        en = model_example(Path(temp), "en")
+        for report, stem in ((page, "preview"), (zh, zh.stem), (en, en.stem)):
             OfflineReport().feed(report.read_text(encoding="utf-8"))
             for ext in ("html", "md"):
                 expected = SHOWCASE / f"{stem}.{ext}"
@@ -94,13 +93,18 @@ def main():
                     files.add(path)
                 for required in (
                     "src/sample/transcript.json",
+                    "src/sample/simpsons-paradox.en.json",
                     "src/assets/library.html",
                     "start.cmd",
                     "install.cmd",
                     "USAGE.md",
                     "docs/MIGRATION.md",
+                    "docs/DEMOS.md",
+                    "docs/assets/find-a-passage.gif",
                     "docs/showcase/simpsons-paradox.en.json",
                     "docs/showcase/simpsons-paradox.en.html",
+                    "docs/showcase/qwen3-4b.en.json",
+                    "docs/showcase/qwen3-4b.json",
                 ):
                     check(required in files, f"Missing source resource: {required}")
             wheel = wheel / f"{dist}-py3-none-any.whl"

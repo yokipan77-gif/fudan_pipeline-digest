@@ -8,8 +8,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from src.config import Config
-from src.jobs import Options, Runner, Source
+from src.jobs import demo
 from src.render_html import render_html
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,8 +20,20 @@ ENGLISH_SAMPLE = SHOWCASE / "simpsons-paradox.en.json"
 
 def english_report(root: Path) -> Path:
     """Run the English transcript through the same offline mode as the quick start."""
-    runner = Runner(Config({"mode": "extractive"}), Options(title="Simpson's paradox"))
-    return runner.run(Source.local(ENGLISH_SAMPLE), root)
+    return demo(root, "en")
+
+
+def model_example(directory: Path, language: str) -> Path:
+    en = language == "en"
+    stem = "qwen3-4b.en" if en else "qwen3-4b"
+    return render_html(
+        SHOWCASE / f"{stem}.json",
+        SAMPLE / (ENGLISH_SAMPLE.name if en else "transcript.json"),
+        directory / f"{stem}.html",
+        meta={"sub_title": "Simpson's paradox", "course_title": "Fictional lecture · Local Qwen3 4B run"}
+        if en
+        else {"sub_title": "辛普森悖论", "course_title": "虚构转写节选 · Qwen3 4B 实跑"},
+    )
 
 
 def screenshots(page_path):
@@ -55,7 +66,7 @@ def english_screenshot(browser):
     page.goto(ENGLISH_SAMPLE.with_suffix(".html").as_uri())
     page.locator("#search").fill("weights")
     page.locator("mark").first.wait_for()
-    page.locator(".segment:visible").filter(has_text="60%").locator("button").click()
+    page.locator("#seg-13 .pin").click()
     page.mouse.move(2, 2)
     page.evaluate("window.scrollTo(0, 0)")
     page.screenshot(path=ASSETS / "readme-en.png")
@@ -68,12 +79,9 @@ def main():
     args = ap.parse_args()
     destination = SHOWCASE / "preview.html"
     render_html(SAMPLE / "summary.json", SAMPLE / "transcript.json", destination)
-    render_html(
-        SHOWCASE / "qwen3-4b.json",
-        SAMPLE / "transcript.json",
-        SHOWCASE / "qwen3-4b.html",
-        meta={"sub_title": "辛普森悖论", "course_title": "虚构转写节选 · Qwen3 4B 实跑"},
-    )
+    for language in ("zh", "en"):
+        model_example(SHOWCASE, language)
+    shutil.copyfile(SAMPLE / ENGLISH_SAMPLE.name, ENGLISH_SAMPLE)
     with tempfile.TemporaryDirectory() as temp:
         shutil.copyfile(english_report(Path(temp)), ENGLISH_SAMPLE.with_suffix(".html"))
     if args.screenshots:

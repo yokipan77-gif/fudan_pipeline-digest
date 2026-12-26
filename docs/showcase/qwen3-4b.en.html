@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Simpson&#x27;s paradox · Pipeline Digest</title>
+<style>:root {
+  color-scheme: light;
+  --paper: #fcfcfa; --card: #fff; --ink: #172923; --body: #30403c; --soft: #596963;
+  --line: #e0e6e1; --tint: #e9f4ee; --tint-2: #f1f5f2; --accent: #006b58; --hl: #ffda76;
+  --mono: "Cascadia Code",Consolas,ui-monospace,monospace;
+  --sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --top: 67px; --tabs: 65px;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --paper:#121b19; --card:#182320; --ink:#f0f7f3; --body:#d5dfda; --soft:#acbcb4;
+  --line:#31413c; --tint:#19362f; --tint-2:#1e2c28; --accent:#72dcc1; --hl:#ffdb89;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:calc(var(--top) + var(--tabs) + 18px);scrollbar-gutter:stable}
+body{margin:0;color:var(--body);font:16px/1.85 var(--sans);background:var(--paper);overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}
+button,a,summary,select,input[type=checkbox]{cursor:pointer;touch-action:manipulation}
+button{border:0;padding:0;background:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1152px,92vw);margin:auto}
+header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.head,.brand,.tools,.search,.square,.actions>*{display:flex;align-items:center}
+.head{height:calc(var(--top) - 1px);justify-content:space-between;gap:10px}
+.brand{color:var(--ink);gap:10px;font-weight:700;letter-spacing:-.6px;font-size:19px;line-height:1.1}
+.tools{gap:8px}
+.search{gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 9px 6px 12px;background:var(--card);color:var(--soft);height:37px;margin-right:9px}
+.search:focus-within{border-color:var(--accent)}
+.search input{width:174px;min-width:0;font-size:14px;border:none;background:none;outline:none;color:var(--ink)}
+.search input::placeholder{color:var(--soft)}
+kbd{border:1px solid var(--line);border-radius:4px;font:12px var(--mono);padding:2px 6px}
+.square{width:36px;height:36px;justify-content:center;color:var(--soft);border-radius:9px}
+.square:hover,.actions button:hover{background:var(--tint);color:var(--accent)}
+#menu{display:none}
+.reading{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);width:0}
+.layout{display:grid;grid-template-columns:262px minmax(0,1fr);gap:clamp(40px,6vw,82px);align-items:start}
+aside{position:sticky;top:var(--top);padding:46px 25px 26px 0;border-right:1px solid var(--line);height:calc(100vh - var(--top));overflow:auto;scrollbar-width:thin}
+.rail-title{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:13px;font-weight:600;margin:0 10px 16px}
+.rail-title span,.tabs span{font:12px var(--mono);background:var(--tint-2);border-radius:6px;padding:2px 6px}
+.chapter-link{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 10px;padding:13px 12px;border-radius:10px;line-height:1.5;margin-bottom:5px;font-size:14px}
+.chapter-link span,.chapter-link time{font:12px/1.7 var(--mono);color:var(--soft)}
+.chapter-link b{font-weight:550}
+.chapter-link time{grid-column:2;font-variant-numeric:tabular-nums}
+.chapter-link:hover{background:var(--tint-2)}
+.chapter-link[aria-current],.chapter-link[aria-current] *{color:var(--accent);background:var(--tint)}
+.chapter-link[aria-current] b{font-weight:650}
+.actions{border-top:1px solid var(--line);margin-top:24px;padding:20px 0 0}
+.actions>*{gap:8px;font-size:14px;font-weight:550;border-radius:9px;padding:8px 12px}
+.actions button{width:100%;justify-content:center;background:var(--card);border:1px solid var(--line)}
+.source{color:var(--accent);justify-content:center;margin-top:8px}
+.notice,.hint,.results{color:var(--soft);font-size:13px;line-height:1.75}
+.notice{margin:18px 8px}
+main{min-width:0;max-width:790px;padding-bottom:42px}
+.hero{padding:40px 0 16px}
+.eyebrow{font-size:14px;font-weight:550;color:var(--accent);letter-spacing:.02em}
+h1,h2,h3{margin:0;color:var(--ink);font-weight:670;line-height:1.48}
+h1{font-size:clamp(29px,3.25vw,43px);line-height:1.3;margin:10px 0 16px;letter-spacing:-.035em}
+.metadata{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.metadata span{border-radius:6px;background:var(--tint-2);color:var(--soft);font-size:12px;padding:2px 8px;border:1px solid var(--line)}
+.bar{position:sticky;top:var(--top);background:var(--paper);z-index:3;border-bottom:1px solid var(--line);margin-bottom:26px}
+.tabs,.tabs button,.player,.player label{display:flex;align-items:center}
+.tabs{gap:32px}
+.tabs button{gap:7px;height:61px;position:relative;font-size:16px;color:var(--soft);font-weight:550}
+.tabs button[aria-pressed=true]{color:var(--accent);font-weight:670}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;background:var(--accent);height:3px;border-radius:6px;left:0;right:0}
+.tabs button[aria-pressed=true] span{background:var(--tint)}
+.player{gap:12px;padding:9px 0;white-space:nowrap;font-size:13px;border-top:1px solid var(--line)}
+.player audio{height:38px;width:100%;min-width:0}
+.player select{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px}
+input[type=checkbox]{accent-color:var(--accent)}
+.lead{background:var(--tint);padding:25px 30px 27px;border-radius:16px}
+.kicker,.heading,h3{display:flex;align-items:center;gap:10px}
+.kicker,.heading svg{color:var(--accent)}
+.kicker{font-size:14px;font-weight:650;letter-spacing:.035em}
+.lead h2{margin-top:9px;font-size:clamp(19px,2.1vw,25px);letter-spacing:-.015em;text-wrap:balance}
+p{margin:0}
+.lead p{margin-top:12px;line-height:1.95}
+.heading{margin:32px 0 14px;font-size:20px}
+.heading:first-child{margin-top:6px}
+dl{margin:0}
+dl>div{display:grid;grid-template-columns:minmax(112px,22%) 1fr;padding:15px 0;border-bottom:1px solid var(--line);gap:20px}
+dt{color:var(--ink);font-weight:600}
+dd{margin:0;color:var(--body)}
+ul{margin:10px 0;padding-left:24px}
+li{margin-bottom:7px}
+li::marker{color:var(--accent)}
+.hint{margin:-6px 0 6px}
+.chapter{padding:22px 0 24px;border-bottom:1px solid var(--line)}
+h3{font-size:18px;align-items:baseline;margin-bottom:12px}
+h3 span{font:15px var(--mono);color:var(--accent);flex:none}
+.point,.segment{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:7px 0;align-items:baseline}
+.cue{justify-self:start;background:var(--tint-2);color:var(--accent);font:13px/1.6 var(--mono);font-variant-numeric:tabular-nums;padding:3px 7px;white-space:nowrap;border-radius:6px}
+.cue:hover,.segment.current .cue{background:var(--accent);color:var(--paper)}
+.terms{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.terms span{border:1px solid var(--line);border-radius:7px;color:var(--soft);font-size:13px;padding:2px 10px}
+details{margin:14px 0 0;color:var(--body)}
+summary{font-size:14px;color:var(--accent);font-weight:570}
+.results{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px}
+.results button{color:var(--accent);flex:none}
+#return{font-size:14px;font-weight:600;color:var(--accent);padding:6px 0}
+#return:hover,.results button:hover{text-decoration:underline}
+:lang(en) .notice{font-size:14px;line-height:1.55}
+:lang(en) .tabs{gap:clamp(10px,3.5vw,30px)}
+@media(max-width:400px){
+  :lang(en) .tabs button{font-size:14px;gap:4px}
+  :lang(en) .tabs span{padding:1px 4px}
+}
+.segment,.saved-row{padding:12px 8px;border-radius:9px;grid-template-columns:80px minmax(0,1fr) 32px}
+.pin{width:32px;height:32px;display:grid;place-items:center;align-self:start;color:var(--soft);border-radius:8px}
+.pin:hover{background:var(--line)}
+.pin[aria-pressed=true]{color:var(--accent)}
+.pin[aria-pressed=true] svg{fill:currentColor}
+.saved-row{border-bottom:1px solid var(--line);border-radius:0}
+#saved .results{flex-wrap:wrap}
+#export-saved{font-weight:600}
+@media(max-width:520px){
+  :lang(en) .tabs button:not([data-tab=saved]) span{display:none}
+  :lang(en) .tabs{justify-content:space-between;gap:4px}
+}
+.segment:hover{background:var(--tint-2)}
+.segment.current{background:var(--tint)}
+mark{background:var(--hl);color:#262416;border-radius:3px}
+.quiz-card{margin:18px 0;padding:24px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.quiz-card details p{margin-top:10px}
+.quiz-card label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-top:16px;cursor:pointer;width:fit-content}
+.quiz-card input{width:17px;height:17px;margin:0}
+.mastery{display:flex;gap:20px;align-items:center;color:var(--accent);font-size:14px}
+.mastery progress{flex:1;accent-color:var(--accent);height:10px}
+footer{font-size:12px;color:var(--soft);margin-top:42px}
+@media(max-width:900px){
+  .layout{display:block}
+  main{margin:auto}
+  #menu{display:flex;flex:none}
+  .brand{margin-right:auto}
+  aside{display:none;position:fixed;left:0;top:var(--top);z-index:6;max-width:86vw;width:310px;padding:22px 22px 48px;background:var(--paper);overscroll-behavior:contain}
+  aside.open{display:block}
+  #backdrop{position:fixed;inset:var(--top) 0 0 0;background:#001e1c55;z-index:4}
+  .hero{padding-top:28px}
+}
+@media(max-width:600px){
+  :root{--top:57px}
+  .wrap{width:91vw}
+  .head{gap:5px}
+  .brand span,.search kbd,#print{display:none}
+  .search{margin:0;gap:5px;padding:4px 8px}
+  .search input{width:min(32vw,148px);font-size:16px}
+  .tools{gap:4px}
+  body{font-size:15px}
+  .lead,.quiz-card{padding:20px}
+  .tabs{gap:22px}
+  .tabs button{height:53px;font-size:15px}
+  .bar{margin-bottom:20px}
+  dl>div{display:block;padding:12px 0}
+  dd{margin-top:5px}
+  .heading{margin:25px 0 8px;font-size:18px}
+  .point,.segment{grid-template-columns:74px 1fr;gap:6px}
+  .segment,.saved-row{grid-template-columns:72px minmax(0,1fr) 32px;padding:11px 0;gap:4px}
+  .cue{font-size:11px;padding:5px}
+  .player{gap:5px}
+  .player label{display:none}
+  .metadata{font-size:13px;gap:7px}
+}
+@media print{
+  :root,:root[data-theme=dark]{--paper:white;--card:white;--ink:black;--body:#222;--line:#ddd;--accent:#16463d;--soft:#444;--tint:#f2f4f2;color-scheme:light}
+  body{font-size:10pt}
+  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop,.pin{display:none!important}
+  .layout,main{display:block;width:100%;max-width:none}
+  .hero{padding:0 0 15px}
+  .lead,.quiz-card,.point,.segment,dl>div{break-inside:avoid}
+  h2,h3{break-after:avoid}
+  .heading{margin-top:20px}
+  h1{font-size:22pt}
+  .chapter{padding:12px 0}
+  .cue{font-size:10pt}
+}
+</style>
+</head>
+<body data-key="275826ce763c3c3e27f3">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#087362" stroke="none"/><path d="M8 14v5m4-10v14m4-10v7m4-12v15m4-10v5" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12v17L12 16l-6 4.5z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9.1 9.1 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</defs></svg>
+
+<header>
+  <div class="wrap head">
+    <button id="menu" class="square" aria-label="Open chapter list" aria-expanded="false" aria-controls="rail"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <a class="brand" href="#top" aria-label="Pipeline Digest Back to top"><svg width="34" height="34"><use href="#i-logo"/></svg><span>Pipeline Digest</span></a>
+    <div class="tools">
+      <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search transcript" autocomplete="off" aria-label="Search transcript"><kbd>/</kbd></label>
+      <button class="square" id="print" title="Print or save as PDF" aria-label="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
+      <button class="square" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode"><svg class="icon"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+  <div class="reading"></div>
+</header>
+<div id="backdrop" hidden></div>
+<div class="wrap layout" id="top">
+  <aside id="rail">
+    <div class="rail-title">Chapters <span>4</span></div>
+    <nav aria-label="Chapters"><a class="chapter-link" href="#ch-1"><span>01</span><b>Study Methods and Test Comparison</b><time>00:00</time></a><a class="chapter-link" href="#ch-2"><span>02</span><b>Simpson&#x27;s Paradox</b><time>02:54</time></a><a class="chapter-link" href="#ch-3"><span>03</span><b>Test Weighting and Results</b><time>05:40</time></a><a class="chapter-link" href="#ch-4"><span>04</span><b>Weighted Comparisons</b><time>08:32</time></a></nav>
+    <div class="actions">
+      <button id="download"><svg class="icon"><use href="#i-down"/></svg>Export Markdown</button>
+
+    </div>
+    <p class="notice">AI notes and answers can contain errors. Check the transcript.</p>
+  </aside>
+  <main>
+    <div class="hero">
+      <div class="eyebrow">Fictional lecture · Local Qwen3 4B run</div>
+      <h1>Simpson&#x27;s paradox</h1>
+      <div class="metadata"><span>Local AI</span>10:46 · 17 passages</div>
+    </div>
+    <div class="bar"><div class="tabs" aria-label="Review sections"><button type="button" data-tab="notes" aria-controls="notes">Notes</button><button type="button" data-tab="text" aria-controls="text">Transcript<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">Quiz<span>3</span></button><button type="button" data-tab="saved" aria-controls="saved">Saved<span id="saved-count">0</span></button></div>
+      <button id="return" type="button" hidden>← Back to matches</button>
+    </div>
+    <div id="notes" class="panel"><section class="lead"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-focus"></use></svg> Overview</div><h2>Understanding the impact of study methods and test weighting on pass rates.</h2><p>The study guide examines how different study methods and test weighting affect pass rates between groups. It highlights the significance of pass rates, the concept of Simpson&#x27;s paradox, and how test weighting influences overall results. The guide also explores how group distribution affects pass rate comparisons.</p></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Key concepts</h2><dl><div><dt>pass rate</dt><dd>The percentage of students who pass a test or assessment.</dd></div><div><dt>study methods</dt><dd>The approaches or techniques used by students to prepare for tests.</dd></div><div><dt>Simpson&#x27;s paradox</dt><dd>A paradox where trends appear in different groups but disappear or reverse when the groups are combined.</dd></div><div><dt>test weighting</dt><dd>The influence of different tests (e.g., basic vs. advanced) on overall results.</dd></div><div><dt>group distribution</dt><dd>The allocation of students between different types of tests affecting overall pass rate comparisons.</dd></div></dl><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>Chapter notes</h2><p class="hint">Select a timestamp to read the source. Check approximate matches (≈) in context.</p><section class="chapter" id="ch-1"><h3><span>01</span> Study Methods and Test Comparison</h3><div class="point"><button class="cue" type="button" data-seek="62.0" title="Approximate match. Check the transcript." aria-label="Approximate match. Check the transcript. 01:02">≈ 01:02</button><p>Group B has a significantly higher pass rate compared to group A, with 74.5% passing versus 35.5% passing.</p></div><div class="terms"><span>pass rate</span><span>study methods</span></div><details><summary>Examples in this section</summary><ul><li>In group A, 39 out of 110 students passed. In group B, 82 out of 110 students passed.</li><li>In group A, 35.5% of students passed. In group B, 74.5% of students passed.</li></ul></details><details><summary>Questions for review</summary><ul><li>What factors could explain the difference in pass rates between the two study methods?</li><li>How does the choice of test (basic or advanced) affect the pass rate?</li></ul></details></section><section class="chapter" id="ch-2"><h3><span>02</span> Simpson&#x27;s Paradox</h3><div class="point"><button class="cue" type="button" data-seek="174.0" title="Go to the original passage" aria-label="Go to the original passage 02:54">02:54</button><p>That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.</p></div><div class="terms"><span>Simpson&#x27;s paradox</span><span>pass rate</span><span>percentage points</span></div><details><summary>Examples in this section</summary><ul><li>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</li></ul></details><details><summary>Questions for review</summary><ul><li>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</li></ul></details></section><section class="chapter" id="ch-3"><h3><span>03</span> Test Weighting and Results</h3><div class="point"><button class="cue" type="button" data-seek="340.0" title="Go to the original passage" aria-label="Go to the original passage 05:40">05:40</button><p>In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A&#x27;s overall result.</p></div><div class="terms"><span>pass rate</span><span>test weighting</span></div><details><summary>Examples in this section</summary><ul><li>Group A&#x27;s result is influenced by the advanced test&#x27;s lower pass rate</li><li>Group B&#x27;s result is influenced by the basic test&#x27;s higher pass rate</li></ul></details><details><summary>Questions for review</summary><ul><li>What if we gave both groups the same mix of tests? We&#x27;d use the same weights.</li></ul></details></section><section class="chapter" id="ch-4"><h3><span>04</span> Weighted Comparisons</h3><div class="point"><button class="cue" type="button" data-seek="512.0" title="Approximate match. Check the transcript." aria-label="Approximate match. Check the transcript. 08:32">≈ 08:32</button><p>The pass rates for groups A and B depend on the distribution of students between the basic and advanced tests.</p></div><div class="terms"><span>pass rate</span><span>group distribution</span></div><details><summary>Examples in this section</summary><ul><li>A&#x27;s pass rate is 60% and B&#x27;s is 50% when half the students in each group take the basic test and half take the advanced test</li></ul></details><details><summary>Questions for review</summary><ul><li>How do the weights affect the interpretation of the results?</li></ul></details></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Worked examples</h2><ul><li>In group A, 39 out of 110 students passed. In group B, 82 out of 110 students passed.</li><li>In group A, 35.5% of students passed. In group B, 74.5% of students passed.</li><li>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</li><li>Group A&#x27;s result is influenced by the advanced test&#x27;s lower pass rate</li><li>Group B&#x27;s result is influenced by the basic test&#x27;s higher pass rate</li><li>A&#x27;s pass rate is 60% and B&#x27;s is 50% when half the students in each group take the basic test and half take the advanced test</li></ul></div>
+    <div id="text" class="panel">
+      <div class="results"><span id="results" role="status"></span><button id="reset" hidden>Clear search</button></div>
+      <div id="lines" data-source="b590b6384dbe9b4907c4"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="Go to the original passage" aria-label="Go to the original passage 00:00">00:00</button><p>Suppose students can choose between two study methods, A and B. Which one has the higher pass rate?</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="Go to the original passage" aria-label="Go to the original passage 00:28">00:28</button><p>Each group has 110 students. In group A, 39 passed. In group B, 82 passed. Which method would you recommend?</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="Go to the original passage" aria-label="Go to the original passage 01:02">01:02</button><p>Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 percentage points for B.</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="Go to the original passage" aria-label="Go to the original passage 01:36">01:36</button><p>Now we learn that students could choose a basic test or an advanced test. Let&#x27;s compare students who took the same test.</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="Go to the original passage" aria-label="Go to the original passage 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="Go to the original passage" aria-label="Go to the original passage 02:54">02:54</button><p>That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="Go to the original passage" aria-label="Go to the original passage 03:35">03:35</button><p>On the advanced test, 30 out of 100 passed in A and 2 out of 10 passed in B. That&#x27;s 30% versus 20%.</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="Go to the original passage" aria-label="Go to the original passage 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="Go to the original passage" aria-label="Go to the original passage 05:07">05:07</button><p>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="Go to the original passage" aria-label="Go to the original passage 05:40">05:40</button><p>In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A&#x27;s overall result.</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="Go to the original passage" aria-label="Go to the original passage 06:21">06:21</button><p>In group B, 100 of the 110 students took the basic test. The two groups use different weights.</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="Go to the original passage" aria-label="Go to the original passage 07:07">07:07</button><p>Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree.</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="Go to the original passage" aria-label="Go to the original passage 07:58">07:58</button><p>What if we gave both groups the same mix of tests? We&#x27;d use the same weights.</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="Go to the original passage" aria-label="Go to the original passage 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="Go to the original passage" aria-label="Go to the original passage 09:20">09:20</button><p>The right weights depend on the population you want to describe.</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="Go to the original passage" aria-label="Go to the original passage 10:02">10:02</button><p>We can&#x27;t infer cause from these numbers alone. Prior knowledge and the students&#x27; own choices could affect the results.</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="Go to the original passage" aria-label="Go to the original passage 10:32">10:32</button><p>Next time you compare two percentages, check the denominators, look at the groups and ask who the result should apply to.</p></div></div>
+    </div>
+    <div id="quiz" class="panel"><div class="mastery"><b id="progress"></b><progress value="0" max="3" aria-label="Quiz progress"></progress></div><article class="quiz-card"><h3><span>01</span>What is an example of Simpson&#x27;s paradox?</h3><details><summary>Show answer</summary><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p><div class="point"><button class="cue" type="button" data-seek="263.0" title="Go to the original passage" aria-label="Go to the original passage 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div></details><label><input type="checkbox" data-card="1"> Got it</label></article><article class="quiz-card"><h3><span>02</span>Fill in the blank. Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 ____ for B.</h3><details><summary>Show answer</summary><p>percentage points</p><div class="point"><button class="cue" type="button" data-seek="62.0" title="Go to the original passage" aria-label="Go to the original passage 01:02">01:02</button><p>Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 percentage points for B.</p></div></details><label><input type="checkbox" data-card="2"> Got it</label></article><article class="quiz-card"><h3><span>03</span>Fill in the blank. That gives A a 90% ____ on the basic test and B an 80% pass rate. A leads by 10 percentage points.</h3><details><summary>Show answer</summary><p>pass rate</p><div class="point"><button class="cue" type="button" data-seek="174.0" title="Go to the original passage" aria-label="Go to the original passage 02:54">02:54</button><p>That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.</p></div></details><label><input type="checkbox" data-card="3"> Got it</label></article></div>
+    <div id="saved" class="panel" hidden>
+      <div class="results">
+        <span id="empty-saved">Use a bookmark in the transcript to save a passage and its timestamp here.</span>
+        <span id="storage-hint" data-warning="Storage is unavailable. Export your review sheet before closing this page." hidden>Bookmarks stay in this browser. Export a text copy to keep them.</span>
+        <button id="export-saved" type="button" hidden>Export review sheet</button>
+      </div>
+      <div id="saved-list"></div>
+    </div>
+    <footer>Pipeline Digest 2.1.0 · qwen3:4b</footer>
+  </main>
+</div>
+<template id="pin"><button type="button" class="pin" data-save="Save passage" data-remove="Remove from saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg></button></template>
+<template id="markdown"># Simpson&#x27;s paradox
+
+Fictional lecture · Local Qwen3 4B run · 10:46 · Local AI
+
+Understanding the impact of study methods and test weighting on pass rates.
+
+The study guide examines how different study methods and test weighting affect pass rates between groups. It highlights the significance of pass rates, the concept of Simpson&#x27;s paradox, and how test weighting influences overall results. The guide also explores how group distribution affects pass rate comparisons.
+
+## Key concepts
+
+- **pass rate**　The percentage of students who pass a test or assessment.
+- **study methods**　The approaches or techniques used by students to prepare for tests.
+- **Simpson&#x27;s paradox**　A paradox where trends appear in different groups but disappear or reverse when the groups are combined.
+- **test weighting**　The influence of different tests (e.g., basic vs. advanced) on overall results.
+- **group distribution**　The allocation of students between different types of tests affecting overall pass rate comparisons.
+
+&gt; Check AI notes against the transcript. ≈ marks an approximate match.
+
+## 00:00　Study Methods and Test Comparison
+
+- [≈ 01:02] Group B has a significantly higher pass rate compared to group A, with 74.5% passing versus 35.5% passing.
+- Terms　pass rate · study methods
+- Examples　In group A, 39 out of 110 students passed. In group B, 82 out of 110 students passed. · In group A, 35.5% of students passed. In group B, 74.5% of students passed.
+- Open questions　What factors could explain the difference in pass rates between the two study methods? · How does the choice of test (basic or advanced) affect the pass rate?
+
+## 02:54　Simpson&#x27;s Paradox
+
+- [02:54] That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.
+- Terms　Simpson&#x27;s paradox · pass rate · percentage points
+- Examples　A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.
+- Open questions　Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.
+
+## 05:40　Test Weighting and Results
+
+- [05:40] In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A&#x27;s overall result.
+- Terms　pass rate · test weighting
+- Examples　Group A&#x27;s result is influenced by the advanced test&#x27;s lower pass rate · Group B&#x27;s result is influenced by the basic test&#x27;s higher pass rate
+- Open questions　What if we gave both groups the same mix of tests? We&#x27;d use the same weights.
+
+## 08:32　Weighted Comparisons
+
+- [≈ 08:32] The pass rates for groups A and B depend on the distribution of students between the basic and advanced tests.
+- Terms　pass rate · group distribution
+- Examples　A&#x27;s pass rate is 60% and B&#x27;s is 50% when half the students in each group take the basic test and half take the advanced test
+- Open questions　How do the weights affect the interpretation of the results?
+
+## Worked examples
+
+- In group A, 39 out of 110 students passed. In group B, 82 out of 110 students passed.
+- In group A, 35.5% of students passed. In group B, 74.5% of students passed.
+- A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.
+- Group A&#x27;s result is influenced by the advanced test&#x27;s lower pass rate
+- Group B&#x27;s result is influenced by the basic test&#x27;s higher pass rate
+- A&#x27;s pass rate is 60% and B&#x27;s is 50% when half the students in each group take the basic test and half take the advanced test
+
+## Quiz
+
+- [ ] What is an example of Simpson&#x27;s paradox?
+  - Answer　A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.
+- [ ] Fill in the blank. Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 \_\_\_\_ for B.
+  - Answer　percentage points
+- [ ] Fill in the blank. That gives A a 90% \_\_\_\_ on the basic test and B an 80% pass rate. A leads by 10 percentage points.
+  - Answer　pass rate
+</template>
+<script>(() => {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const all = s => Array.from(document.querySelectorAll(s));
+  const root = document.documentElement;
+  const english = root.lang === 'en';
+  const back = $('#return');
+  let contextRow = null;
+  const tabs = all('[data-tab]');
+  const panels = all('.panel');
+  const cards = all('[data-card]');
+  const chapters = all('.chapter');
+  const links = all('.chapter-link');
+  const rows = all('.segment').map(el => {
+    const p = $('p', el);
+    return {el, p, text: p.textContent, start: Number(el.dataset.start), end: Number(el.dataset.end)};
+  });
+  const input = $('#search');
+  const audio = $('audio');
+  const key = 'digest.' + document.body.dataset.key;
+  let panel = tabs[0].dataset.tab;
+  let active = -1;
+  let previousTab = panel;
+  let searchTimer;
+  function read(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  // Store only indices. A different transcript must never share the same bookmarks.
+  const pinKey = 'digest.saved.' + $('#lines').dataset.source;
+  const saved = new Set();
+  try {
+    const indices = JSON.parse(read(pinKey));
+    if (Array.isArray(indices)) indices.forEach(i => {
+      if (Number.isInteger(i) && rows[i]) saved.add(i);
+    });
+  } catch {}
+  const ordered = () => Array.from(saved).sort((a,b) => a-b);
+  const stamp = row => $('.cue', row.el).textContent;
+  function labelPin(row, on) {
+    const pin = $('.pin', row.el);
+    pin.setAttribute('aria-pressed', String(on));
+    pin.title = on ? pin.dataset.remove : pin.dataset.save;
+    pin.setAttribute('aria-label', pin.title + ' ' + stamp(row));
+  }
+  const pinTemplate = $('#pin').content.firstElementChild;
+  rows.forEach((row, i) => {
+    const pin = pinTemplate.cloneNode(true);
+    pin.dataset.index = i;
+    row.el.append(pin);
+    labelPin(row, saved.has(i));
+  });
+  function savedPanel() {
+    $('#empty-saved').hidden = saved.size > 0;
+    $('#storage-hint').hidden = $('#export-saved').hidden = !saved.size;
+    const group = document.createDocumentFragment();
+    for (const i of ordered()) {
+      const row = rows[i];
+      const item = document.createElement('div');
+      item.className = 'point saved-row';
+      const p = document.createElement('p');
+      p.textContent = row.text;
+      const cue = $('.cue', row.el).cloneNode(true);
+      cue.dataset.index = i;
+      item.append(cue, p, $('.pin', row.el).cloneNode(true));
+      group.append(item);
+    }
+    $('#saved-list').replaceChildren(group);
+  }
+  document.addEventListener('click', event => {
+    const pin = event.target.closest('button.pin');
+    if (!pin) return;
+    const i = Number(pin.dataset.index);
+    const position = panel === 'saved' ? ordered().indexOf(i) : -1;
+    if (saved.has(i)) saved.delete(i);
+    else saved.add(i);
+    labelPin(rows[i], saved.has(i));
+    const data = JSON.stringify(ordered());
+    save(pinKey, data);
+    if (read(pinKey) !== data) $('#storage-hint').textContent = $('#storage-hint').dataset.warning;
+    $('#saved-count').textContent = saved.size;
+    if (panel === 'saved') {
+      savedPanel();
+      const remaining = all('#saved-list .pin');
+      (remaining[Math.min(position, remaining.length - 1)] || $('[data-tab="saved"]')).focus();
+    }
+  });
+  $('#saved-count').textContent = saved.size;
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    $('#theme use').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+  }
+  setTheme(read('digest.theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'));
+  $('#theme').onclick = () => {
+    setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    save('digest.theme', root.dataset.theme);
+  };
+  function menu(open) {
+    $('#rail').classList.toggle('open', open);
+    $('#menu').setAttribute('aria-expanded', String(open));
+    $('#backdrop').hidden = !open;
+  }
+  $('#menu').onclick = () => menu(!$('#rail').classList.contains('open'));
+  $('#backdrop').onclick = () => menu(false);
+  function measure() {
+    root.style.setProperty('--tabs', $('.bar').offsetHeight + 'px');
+    progress();
+  }
+  function progress() {
+    const height = root.scrollHeight - window.innerHeight;
+    $('.reading').style.width = (height > 0 ? Math.min(100, 100 * scrollY / height) : 0) + '%';
+    if (!chapters.length) return;
+    let index = 0;
+    if (panel === 'notes') {
+      const top = $('.bar').getBoundingClientRect().bottom + 45;
+      chapters.forEach((c, i) => { if (c.getBoundingClientRect().top <= top) index = i; });
+      if (height > 0 && scrollY >= height - 2) index = chapters.length - 1;
+    } else if (panel === 'text' && active >= 0) {
+      links.forEach((link, i) => {
+        const time = $('time', link).textContent.split(':').reduce((a, n) => a * 60 + Number(n), 0);
+        if (time <= rows[active].start) index = i;
+      });
+    }
+    links.forEach((link, i) => {
+      if (index === i && panel !== 'quiz') link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  function show(next, top = true) {
+    panel = next;
+    if (next === 'saved') savedPanel();
+    panels.forEach(el => { el.hidden = el.id !== next; });
+    tabs.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.tab === next)));
+    if (top) window.scrollTo(0, 0);
+    menu(false);
+    progress();
+  }
+  function filter(context = null) {
+    contextRow = context;
+    back.hidden = !context;
+    measure();
+    const term = input.value.trim();
+    const escaped = term.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
+    const pattern = term ? new RegExp(escaped, 'ig') : null;
+    let found = 0;
+    for (const row of rows) {
+      const {p, text} = row;
+      const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
+      const visible = !pattern || matches.length > 0;
+      row.el.hidden = !visible && !context;
+      if (!visible && p.firstElementChild) p.textContent = text;
+      if (!visible) continue;
+      found++;
+      if (matches.length) {
+        const fragment = document.createDocumentFragment();
+        let last = 0;
+        matches.forEach(m => {
+          const mark = document.createElement('mark');
+          mark.textContent = m[0];
+          fragment.append(text.slice(last, m.index), mark);
+          last = m.index + m[0].length;
+        });
+        fragment.append(text.slice(last));
+        p.replaceChildren(fragment);
+      } else if (p.firstElementChild) p.textContent = text;
+    }
+    const hint = english ? 'Select a timestamp for context' + (audio ? ' and playback.' : '.') :
+      '点击时间查看上下文' + (audio ? '并回听。' : '。');
+    const hits = english ? found + (found === 1 ? ' match' : ' matches') : '找到 ' + found + ' 条相关原文';
+    const empty = english ? 'No matches. Try another keyword.' : '没有找到匹配的原文，请换个关键词。';
+    const total = english ? rows.length + (rows.length === 1 ? ' passage' : ' passages') : '共 ' + rows.length + ' 条原文';
+    $('#results').textContent = term && !found ? empty : (term ? hits : total) + ' · ' + hint;
+    $('#reset').hidden = !term;
+  }
+  function clearFilter() {
+    clearTimeout(searchTimer);
+    if (input.value || !$('#reset').hidden || contextRow) {
+      input.value = '';
+      filter();
+    }
+  }
+  tabs.forEach(tab => { tab.onclick = () => { clearFilter(); show(tab.dataset.tab); }; });
+  $('.brand').onclick = e => { e.preventDefault(); clearFilter(); show(tabs[0].dataset.tab); };
+  links.forEach((link, i) => {
+    link.onclick = event => {
+      event.preventDefault();
+      clearFilter();
+      show('notes', false);
+      chapters[i].scrollIntoView({block:'start'});
+      progress();
+    };
+  });
+  input.onfocus = () => { previousTab = panel; menu(false); };
+  input.oninput = () => {
+    clearTimeout(searchTimer);
+    back.hidden = true;
+    contextRow = null;
+    show('text');
+    searchTimer = setTimeout(filter, 90);
+  };
+  back.onclick = () => {
+    const selected = contextRow;
+    if (!selected) return;
+    filter();
+    highlight(Number(selected.id.slice(4)), true);
+    $('.cue', selected).focus({preventScroll:true});
+  };
+  $('#reset').onclick = () => { clearFilter(); input.focus(); };
+  document.addEventListener('keydown', event => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && document.activeElement !== input) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    } else if (event.key === 'Escape') {
+      if ($('#rail').classList.contains('open')) { menu(false); $('#menu').focus(); }
+      else if (input.value || document.activeElement === input) {
+        clearFilter(); input.blur(); show(previousTab);
+      }
+    }
+  });
+  function locate(time) {
+    let lo = 0, hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (rows[mid].start <= time + 0.0001) lo = mid + 1;
+      else hi = mid;
+    }
+    return Math.max(0, lo - 1);
+  }
+  function highlight(i, follow) {
+    if (active >= 0) rows[active].el.classList.remove('current');
+    active = i;
+    const row = rows[i].el;
+    row.classList.add('current');
+    if (follow && !row.hidden) row.scrollIntoView({block:'center'});
+    progress();
+  }
+  document.addEventListener('click', event => {
+    const cue = event.target.closest('[data-seek]');
+    if (!cue) return;
+    const time = Number(cue.dataset.seek);
+    if (panel !== 'text') { clearFilter(); show('text', false); }
+    const row = cue.closest('.segment');
+    if (row && input.value.trim() && !contextRow) {
+      clearTimeout(searchTimer);
+      filter(row);
+    }
+    const index = row ? Number(row.id.slice(4)) : (cue.dataset.index ? Number(cue.dataset.index) : locate(time));
+    highlight(index, true);
+    if (audio) {
+      audio.currentTime = time;
+      audio.play().catch(() => { $('#results').textContent = english ? 'Check that the audio is in the same folder or try another browser.' : '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
+    }
+  });
+  if (audio) {
+    $('#speed').onchange = e => { audio.playbackRate = Number(e.target.value); };
+    audio.ontimeupdate = () => {
+      const i = locate(audio.currentTime);
+      if (i !== active && panel === 'text' && (!input.value.trim() || contextRow) && !audio.paused) {
+        highlight(i, $('#follow').checked);
+      }
+    };
+  }
+  function mastery() {
+    const count = cards.filter(c => c.checked).length;
+    $('#progress').textContent = (english ? 'Mastered ' : '已掌握 ') + count + ' / ' + cards.length;
+    $('progress').value = count;
+  }
+  cards.forEach(card => {
+    const id = key + '.quiz.' + card.dataset.card;
+    card.checked = read(id) === '1';
+    card.onchange = () => { save(id, card.checked ? '1' : '0'); mastery(); };
+  });
+  if (cards.length) mastery();
+  function download(name, text, type) {
+    const blob = new Blob([text], {type:type + ';charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    menu(false);
+  }
+  $('#download').onclick = () => download('summary.md', $('#markdown').content.textContent, 'text/markdown');
+  $('#export-saved').onclick = () => {
+    const lines = ordered().map(i => '[' + stamp(rows[i]) + '] ' + rows[i].text);
+    download('review.txt', $('h1').textContent + '\n\n' + lines.join('\n\n') + '\n', 'text/plain');
+  };
+  $('#print').onclick = () => window.print();
+  let closed = [];
+  window.addEventListener('beforeprint', () => {
+    closed = all('details:not([open])');
+    closed.forEach(el => { el.open = true; });
+  });
+  window.addEventListener('afterprint', () => closed.forEach(el => { el.open = false; }));
+  window.addEventListener('scroll', progress, {passive:true});
+  window.addEventListener('resize', measure);
+  filter();
+  show(panel, false);
+  measure();
+  // A library search result can point directly to a transcript line. No autoplay.
+  function followFragment() {
+    const match = /^#seg-([0-9]+)$/.exec(location.hash);
+    if (!match) return;
+    const index = Number(match[1]);
+    if (!rows[index]) return;
+    clearFilter();
+    show('text', false);
+    highlight(index, true);
+  }
+  window.addEventListener('hashchange', followFragment);
+  followFragment();
+})();
+</script>
+</body>
+</html>

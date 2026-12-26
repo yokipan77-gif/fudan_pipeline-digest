@@ -14,9 +14,7 @@ from pathlib import Path
 from .common import DigestError, cached, fingerprint, log, timestamp, write_json
 from .config import Config, load_config
 from .llm import (
-    MAP_PROMPT,
-    MERGE_PROMPT,
-    REDUCE_PROMPT,
+    PROMPTS,
     Chat,
     validate_map,
     validate_merge,
@@ -155,6 +153,7 @@ def _groups(records: list, budget: int) -> list[list]:
 
 
 def _reduce(notes: list[dict], cfg: Config, chat: Chat, directory: Path, force: bool) -> dict:
+    _, merge_prompt, reduce_prompt = PROMPTS[cfg["output_language"]]
     records = [
         {key: note[key] for key in ("section_title", "summary_bullets", "concepts", "examples")}
         for note in notes
@@ -165,14 +164,14 @@ def _reduce(notes: list[dict], cfg: Config, chat: Chat, directory: Path, force: 
         groups = _groups(records, cfg["reduce_chars"])
         compressed = []
         for i, group in enumerate(groups):
-            key = fingerprint([MERGE_PROMPT, cfg.endpoint, cfg.model, cfg["json_mode"], group])
+            key = fingerprint([merge_prompt, cfg.endpoint, cfg.model, cfg["json_mode"], group])
             path = directory / ".checkpoints" / "reduce" / f"{level}-{i}.json"
             old = {} if force else cached(path)
             if old.get("key") == key and isinstance(old.get("digest"), str) and old["digest"]:
                 compressed.append({"digest": old["digest"]})
                 continue
             log(f"[总结] 合并长课 · 第 {level + 1} 层 {i + 1}/{len(groups)}")
-            item = chat.generate(MERGE_PROMPT, _compact(group), validate_merge)
+            item = chat.generate(merge_prompt, _compact(group), validate_merge)
             write_json(path, {"key": key, **item})
             compressed.append(item)
         if len(_compact(compressed)) >= len(_compact(records)):
@@ -180,7 +179,7 @@ def _reduce(notes: list[dict], cfg: Config, chat: Chat, directory: Path, force: 
         records = compressed
         level += 1
     log("[总结] 正在生成全课提要与自测题…")
-    return chat.generate(REDUCE_PROMPT, _compact(records), validate_reduce)
+    return chat.generate(reduce_prompt, _compact(records), validate_reduce)
 
 
 def _map_chunks(
@@ -216,10 +215,12 @@ def _map_chunks(
             write_json(path, notes)
         return notes
 
+    map_prompt, _, _ = PROMPTS[cfg["output_language"]]
+
     def process(i: int) -> dict:
         chunk = chunks[i]
         if chat:
-            note = chat.generate(MAP_PROMPT, chunk.text, lambda obj: validate_map(obj, len(chunk.rows)))
+            note = chat.generate(map_prompt, chunk.text, lambda obj: validate_map(obj, len(chunk.rows)))
         else:
             note = extract(chunk)
         _align_sources(note, chunk)
@@ -261,7 +262,9 @@ def _map_chunks(
     return notes
 
 
-def _study_cards(questions: list[dict], notes: list[dict], segments: list[dict]) -> list[dict]:
+def _study_cards(
+    questions: list[dict], notes: list[dict], segments: list[dict], language: str = "zh"
+) -> list[dict]:
     """Only display short answers that occur in a source line. Fall back to cloze cards."""
     cards: list[dict] = []
     seen = set()
@@ -307,7 +310,9 @@ def _study_cards(questions: list[dict], notes: list[dict], segments: list[dict])
             masked = line.replace(answer, "____", 1)
             cards.append(
                 {
-                    "question": f"补全原句　{masked}",
+                    "question": f"Fill in the blank. {masked}"
+                    if language == "en"
+                    else f"补全原句　{masked}",
                     "answer": answer,
                     "quote": line,
                     "start": start,
@@ -331,9 +336,13 @@ def summarize_transcript(
     transcript = load_transcript(transcript_json_path)
     mode = cfg["mode"]
     ai = mode in ("ai", "local")
+    language = cfg["output_language"]
+    map_prompt, merge_prompt, reduce_prompt = PROMPTS[language]
     identity = [mode, 2]
+    if language != "zh":
+        identity.append(language)
     if ai:
-        identity.extend([cfg.model, cfg.endpoint, cfg["json_mode"], MAP_PROMPT])
+        identity.extend([cfg.model, cfg.endpoint, cfg["json_mode"], map_prompt])
     transcript_id = fingerprint([transcript["segments"], transcript["duration"]])
     key = fingerprint(
         [
@@ -343,8 +352,8 @@ def summarize_transcript(
             cfg["window_seconds"],
             cfg["chunk_chars"],
             cfg["reduce_chars"],
-            REDUCE_PROMPT if ai else "",
-            MERGE_PROMPT if ai else "",
+            reduce_prompt if ai else "",
+            merge_prompt if ai else "",
         ]
     )
     path = directory / "summary.json"
@@ -380,7 +389,7 @@ def summarize_transcript(
         if chat:
             final = _reduce(notes, cfg, chat, directory, force)
         final["self_check_questions"] = _study_cards(
-            final.get("self_check_questions", []), notes, transcript["segments"]
+            final.get("self_check_questions", []), notes, transcript["segments"], language
         )
         final["chapter_outline"] = [
             {
@@ -397,6 +406,7 @@ def summarize_transcript(
         "transcript_path": transcript_json_path.name,
         "transcript_id": transcript_id,
         "mode": mode,
+        "output_language": language,
         "generation": {"model": cfg.model, "requests": chat.calls, "reported_tokens": chat.tokens}
         if chat
         else {},

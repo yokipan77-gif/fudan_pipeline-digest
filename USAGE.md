@@ -5,7 +5,7 @@
 <a id="setup"></a>
 ## 安装与自检
 
-先试 [HTML 示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/preview.html)。它是一个可以保存到本地的完整复习页，示例不含音频。
+先试 [HTML 示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/preview.html)。它是一个可以保存到本地的完整复习页，示例不含音频。
 
 源代码需要 Python 3.10 或以上版本，推荐 64 位 Python 3.12。在项目根目录打开终端，先试一条不依赖其他包的命令。
 
@@ -13,16 +13,16 @@
 python -m src.pipeline --demo --open
 ```
 
-`--demo` 总是复制已整理的示例，不会调用模型。要实际测试你的总结服务，请用 `--input src/sample/transcript.json --mode local` 或 `--mode ai`。
+默认 `--demo` 复制已整理的中文示例，`--demo --output-language en` 将英文虚构节选送入本机摘录流程。两种方式均不调用模型。[英文互动示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/simpsons-paradox.en.html) · [四段操作演示](docs/DEMOS.md)。要实际测试你的总结服务，请用 `--input src/sample/transcript.json --mode local` 或 `--mode ai`。
 
 ### Windows 桌面
 
-1. 下载 [v2 源码 ZIP](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/tags/v2.0.0.zip) 并完整解压。不要在压缩包预览中启动脚本。
+1. 下载 [v2 源码 ZIP](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/tags/v2.1.0.zip) 并完整解压。不要在压缩包预览中启动脚本。
 2. 双击 `start.cmd`，点击「体验示例」再点「打开结果」。若找不到 Python，安装带 Tcl/Tk 的 [Python for Windows](https://www.python.org/downloads/windows/)，确保终端能运行 `python --version`。
 3. 只处理 SRT、VTT 或转写 JSON 可省略这一步。要处理音视频或 icourse，打开 `install.cmd`，按 `1` 安装普通版。需要 NVIDIA 运行库且有兼容显卡和驱动时按 `2`，下载量较大。脚本在当前目录创建或沿用 `.venv`，不会全局安装依赖。
 4. 重新打开 `start.cmd`，点击「检查环境」。选择输入、处理方式、语音模型和输出位置。默认在本机摘取原文。点击「停止」后，应用会在当前步骤返回并报告进度时停止，首次下载模型或等待接口时可能需要一些时间。
 
-「处理选项」可以临时指定语种、术语、词级对齐、批量上限和聊天模型。窗口关闭后不保存这些选择。选「云端 AI」时请先核对显示的接收方。没有配置云端密钥时，点击「开始云端总结」会弹出隐藏输入框，密钥只在本次任务中使用。
+「处理选项」可以临时指定语音识别语种、笔记语言、术语、词级对齐、批量上限和聊天模型。窗口关闭后不保存这些选择。选「云端 AI」时请先核对显示的接收方。没有配置云端密钥时，点击「开始云端总结」会弹出隐藏输入框，密钥只在本次任务中使用。
 
 也可在 PowerShell 运行 `.\install.cmd --standard` 或 `.\install.cmd --gpu`。不方便激活虚拟环境时，把下文 `python` 换成 `.\.venv\Scripts\python.exe`。用同一个终端里的环境变量传入密钥时，从该终端运行 `.\start.cmd`。
 
@@ -44,10 +44,10 @@ python -m src.pipeline --doctor
 | 加上 icourse 浏览器 | `python -m pip install ".[asr,browser]"` |
 | 加上 NVIDIA 运行库 | `python -m pip install ".[asr,browser,cuda]"` |
 
-也可以安装 [Release](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) 中的 wheel，然后直接使用 `fudan-digest`。例如在 wheel 所在的目录运行以下命令。
+也可以安装 [Release](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.1.0) 中的 wheel，然后直接使用 `fudan-digest`。例如在 wheel 所在的目录运行以下命令。
 
 ```bash
-python -m pip install "./fudan_pipeline_digest-2.0.0-py3-none-any.whl[asr,browser]"
+python -m pip install "./fudan_pipeline_digest-2.1.0-py3-none-any.whl[asr,browser]"
 fudan-digest --doctor
 fudan-digest --demo --open
 ```
@@ -58,7 +58,7 @@ fudan-digest --demo --open
 
 可以直接用命令行。要保存偏好，把 [config.example.json](config.example.json) 复制为 `config.json`，保留需要修改的键即可。配置是 UTF-8 JSON，不支持注释和尾随逗号。
 
-- 命令行选项优先，其次是 `--config FILE` 或当前工作目录的 `config.json`，最后是内置默认值。未指定 `--config` 的 `--demo` 和 `--render` 会忽略配置文件。
+- 命令行选项优先，其次是 `--config FILE` 或当前工作目录的 `config.json`，最后是内置默认值。未指定 `--config` 的 `--demo`、`--library` 和 `--render` 会忽略配置文件。
 - 配置文件里的相对路径以该文件的目录为准。命令行传入的输入、现有模型目录和 `--output-dir` 以当前工作目录为准。Windows 路径在 JSON 中建议用 `D:/Models/large-v3` 这样的写法。
 - 在桌面版中，处理方式以窗口当前选择为准。打开界面时始终预选本机摘录。
 - 不要运行来源不明的配置。`ffmpeg_path` 可以指定本机可执行文件，模型地址决定文本接收方。
@@ -149,6 +149,18 @@ python -m src.pipeline --input "lecture.mp4" --device cpu --compute-type int8 --
 - 完全离线处理时使用本地文件、已缓存模型、`--local-files-only` 和 `--mode extractive` 或 `transcript`。`--local-files-only` 只限制 Whisper 模型下载。
 - 配置项 `whisper_block_seconds` 默认 600，范围 30–3600。程序在每块结尾附近寻找低能量位置，不重叠。跨句切分仍可能影响识别。VAD 会略过无语音部分。
 
+## 分开设置录音和笔记语言
+
+`--language` 控制 Whisper 识别的语种，`--output-language` 控制报告、Markdown、批处理索引、跨课检索页和 AI 提示词语言。两项默认均为 `zh`。桌面「处理选项」可单独填写 `en`。命令行提示和桌面控件仍以中文显示。原始转写、摘录、引文与填空会保留原文语言。
+
+```bash
+python -m src.pipeline --input "lecture.mp4" --language en --output-language en --model small
+python -m src.pipeline --input "lecture.srt" --mode local --output-language en
+python -m src.pipeline --library "笔记上级目录" --output-language en --open
+```
+
+也可以在 `config.json` 设置 `"output_language": "en"`。示例和跨课检索默认忽略自动发现的配置文件，如需配置请显式传 `--config`。要把已有任务改为英文，运行 `python -m src.pipeline --resume "单节目录" --mode extractive --output-language en`。请根据原先选择保留或调整 `--mode`，切换 AI 语言时若无对应缓存，会重新请求模型。`--render`、`--migrate` 和 `--skip-summarize` 保留原有笔记语言。
+
 <a id="models"></a>
 ## 总结方式与数据去向
 
@@ -217,7 +229,7 @@ macOS 或 Linux 的 Bash 可用 `read -rs DEEPSEEK_API_KEY` 输入，再执行 `
 
 | 产物 | 用法 |
 | --- | --- |
-| `summary.html` | 离线阅读、搜索、回听、自测、打印当前视图 |
+| `summary.html` | 离线阅读、搜索、回听、自测、收藏、打印当前视图 |
 | `summary.md` | 导入 Markdown 笔记工具 |
 | `transcript.txt / .srt / .vtt / .json` | 带时间的文本、字幕、可编辑的结构化转写 |
 | `audio.opus` 或 `audio.wav` | 与 HTML 同目录时支持音频回听，字幕导入默认没有音轨 |
@@ -226,7 +238,9 @@ macOS 或 Linux 的 Bash 可用 `read -rs DEEPSEEK_API_KEY` 输入，再执行 `
 | `index.html`、`batch.json` | 批量任务的索引、每项状态和失败原因 |
 | `library.html` | 用户主动创建的跨课全文检索页 |
 
-按 `/` 聚焦搜索，按 `Esc` 清除。点击时间切换至逐字稿，有音频时还可回听。`≈` 表示程序为改写内容找到的近似出处。自测勾选状态保存在当前浏览器允许的本地存储中，换浏览器、隐私模式或移动文件后可能丢失。
+按 `/` 搜索，`Esc` 清除。点击搜索结果的时间，页面会显示前后文并保留关键词。点击「返回匹配项」回到原来的结果。有音轨时点击时间还会回听。`≈` 表示近似位置，请核对原文。
+
+点击逐字稿原句右侧的书签，在「收藏」里点击时间即可回到原句。点击「导出复习单」把课名、选中的原句和时间按时间顺序保存为 `review.txt`。文件由浏览器下载，独立于输出目录。浏览器仅在允许时保留收藏位置和自测进度，换浏览器、隐私模式、移动文件或修改逐字稿后可能丢失。请及时导出。
 
 ```bash
 # 把 LESSON_DIR 换成包含 transcript.json 或 audio.opus 的那一级目录

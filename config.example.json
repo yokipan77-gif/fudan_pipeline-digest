@@ -8,6 +8,7 @@
   "whisper_compute_type": "auto",
   "whisper_batch_size": 8,
   "whisper_language": "zh",
+  "output_language": "zh",
   "whisper_hotwords": "",
   "word_timestamps": false,
   "whisper_block_seconds": 600,

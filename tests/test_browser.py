@@ -200,3 +200,114 @@ def test_cross_lesson_search_offline_and_safe(page, tmp_path):
     assert page.locator("#text").is_visible() and page.url.endswith("#seg-1")
     assert page.evaluate("!window.bad")
     assert not network and not errors
+
+
+@pytest.mark.parametrize("width", [360, 1280])
+def test_english_search_context_and_review(page, tmp_path, width):
+    from src.library import build_library
+
+    errors, network = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: network.append(r.url) if r.url.startswith("http") else None)
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(demo(tmp_path, "en").as_uri())
+    page.keyboard.press("/")
+    page.keyboard.type("we")
+    page.locator("#seg-3 mark").first.wait_for()
+    page.keyboard.type("ights")
+    page.locator("#results").filter(has_text="5 matches").wait_for()
+    assert not page.locator(".segment[hidden] mark").count()
+    visible = page.locator(".segment:visible")
+    assert visible.count() == 5
+    hit = visible.locator(".cue").filter(has_text="08:32")
+    hit.click()
+    assert visible.count() == 17
+    active = page.locator(".segment.current")
+    assert "60%" in active.inner_text() and "50%" in active.inner_text()
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    page.locator("#return").click()
+    assert visible.count() == 5 and hit.evaluate("el => el === document.activeElement")
+    assert page.locator("#search").input_value() == "weights"
+    page.locator('[data-tab="quiz"]').click()
+    card = page.locator(".quiz-card").nth(1)
+    card.get_by_text("Show answer").click()
+    assert "60%" in card.inner_text()
+    card.locator("input").check()
+    assert "Mastered 1" in page.locator("#progress").inner_text()
+    card.locator(".cue").click()
+    assert "08:32" in active.inner_text() and page.locator("#return").is_hidden()
+    demo(tmp_path)
+    library, skipped = build_library(tmp_path, "en")
+    assert not skipped
+    page.goto(library.as_uri())
+    assert page.locator("article").count() == 2
+    page.locator("input").fill("equal weights")
+    page.locator(".hit").click()
+    active.wait_for()
+    assert "08:32" in active.inner_text()
+    assert not errors and not network
+
+
+@pytest.mark.parametrize(("language", "heading"), [("zh", "课程索引"), ("en", "Course index")])
+def test_batch_and_playback_follow_in_context(page, tmp_path, language, heading):
+    import wave
+
+    from src import pipeline
+
+    (tmp_path / "talk.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:02,000\n权重 weights\n\n"
+        "2\n00:00:02,000 --> 00:00:10,000\n下一句 next line\n",
+        encoding="utf-8",
+    )
+    assert pipeline.main(["--folder", str(tmp_path), "--output-language", language]) == 0
+    [index] = (tmp_path / "output").glob("*/index.html")
+    [lesson] = index.parent.glob("*/summary.html")
+    # Exercise real browser media events with a short silent track and a deterministic seek.
+    with wave.open(str(lesson.with_name("audio.wav")), "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", ""))
+        audio.writeframes(bytes(10 * 8000 * 2))
+    assert pipeline.main(["--render", str(lesson.parent)]) == 0
+    page.goto(index.as_uri())
+    assert page.locator("h1").inner_text() == heading
+    page.locator("article a").click()
+    page.locator("#search").fill("weights")
+    page.locator("mark").wait_for()
+    page.locator(".segment:visible .cue").click()
+    page.wait_for_function("!document.querySelector('audio').paused")
+    page.locator("audio").evaluate("audio => audio.currentTime = 3")
+    page.locator("#seg-1.current").wait_for()
+    page.locator("#return").click()
+    assert page.locator("#seg-0.current").is_visible() and page.locator("#seg-1").is_hidden()
+
+
+@pytest.mark.parametrize("private", [False, True])
+def test_save_export_and_remove_passages(page, tmp_path, private):
+    if private:
+        page.add_init_script(
+            "Object.defineProperty(window, 'localStorage', {get(){throw Error('blocked')}})"
+        )
+    page.set_viewport_size({"width": 360, "height": 780})
+    page.goto(demo(tmp_path, "en").as_uri())
+    page.locator("#search").fill("weights")
+    page.locator("mark").first.wait_for()
+    for i in (13, 8):
+        page.locator(f"#seg-{i} .pin").click()
+    assert page.locator("#saved-count").inner_text() == "2"
+    if not private:
+        page.reload()
+    page.locator("[data-tab=saved]").click()
+    assert page.locator(".saved-row").count() == 2
+    assert ("unavailable" in page.locator("#storage-hint").inner_text()) == private
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    with page.expect_download() as download:
+        page.locator("#export-saved").click()
+    assert download.value.suggested_filename == "review.txt"
+    sheet = download.value.path().read_text(encoding="utf-8")
+    assert sheet.index("[05:07]") < sheet.index("[08:32]") and "60%" in sheet and "[06:21]" not in sheet
+    page.locator(".saved-row .cue").last.click()
+    assert "08:32" in page.locator(".current").inner_text()
+    page.locator("[data-tab=saved]").click()
+    for _ in range(2):
+        page.locator(".saved-row .pin").first.click()
+    assert page.locator("#empty-saved").is_visible() and page.locator("#export-saved").is_hidden()
+    assert page.locator("[data-tab=saved]").evaluate("e => e===document.activeElement")

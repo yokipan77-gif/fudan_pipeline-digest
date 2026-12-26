@@ -70,7 +70,10 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", help="Whisper 型号或模型目录")
     ap.add_argument("--compute-type", help="Whisper 精度，如 auto、float16、int8")
     ap.add_argument("--batch-size", type=int, help="Whisper 推理批次大小")
-    ap.add_argument("--language", help="语种，如 zh、en 或 auto")
+    ap.add_argument("--language", help="语音识别语种，如 zh、en 或 auto")
+    ap.add_argument(
+        "--output-language", choices=("zh", "en"), help="笔记、报告与检索页语言，默认 zh。保留原文。"
+    )
     ap.add_argument("--hotwords", help="给本地 Whisper 的术语提示，如「辛普森悖论，加权平均」")
     ap.add_argument(
         "--word-timestamps", action="store_true", default=None, help="用词级对齐细化字幕边界，增加耗时"
@@ -119,6 +122,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         ap.error("--title 仅用于单条原始输入。")
     if (a.resume or a.render or a.library) and a.output_dir:
         ap.error("--resume、--render 和 --library 直接处理指定目录，无需 --output-dir。")
+    if a.output_language and (a.render or a.migrate or a.skip_summarize):
+        ap.error("保留原笔记时不更改语言。请用 --resume DIR --mode MODE --output-language en 重新生成。")
     if a.resume and a.force_from == "download":
         ap.error("续跑模式不会下载，请使用原始输入命令。")
     if a.skip_summarize and a.force_from == "summary":
@@ -141,6 +146,7 @@ def configured(a: argparse.Namespace) -> Config:
         whisper_compute_type=a.compute_type,
         whisper_batch_size=a.batch_size,
         whisper_language=a.language,
+        output_language=a.output_language,
         whisper_hotwords=a.hotwords,
         word_timestamps=a.word_timestamps,
         summary_workers=a.workers,
@@ -157,9 +163,9 @@ def run(a: argparse.Namespace, cfg: Config) -> tuple[Path | None, int]:
     if a.doctor:
         return None, diagnose(cfg)
     if a.demo:
-        return demo(cfg.output_dir), 0
+        return demo(cfg.output_dir, cfg["output_language"]), 0
     if a.library:
-        return build_library(a.library)
+        return build_library(a.library, cfg["output_language"])
     if a.render:
         if not a.render.is_dir():
             raise DigestError("找不到笔记目录。")

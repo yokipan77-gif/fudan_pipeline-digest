@@ -1,0 +1,91 @@
+{
+  "language": "en",
+  "duration": 646,
+  "segments": [
+    {
+      "start": 0,
+      "end": 13,
+      "text": "Suppose students can choose between two study methods, A and B. Which one has the higher pass rate?"
+    },
+    {
+      "start": 28,
+      "end": 40,
+      "text": "Each group has 110 students. In group A, 39 passed. In group B, 82 passed. Which method would you recommend?"
+    },
+    {
+      "start": 62,
+      "end": 78,
+      "text": "Overall, 35.5% of group A passed, compared with 74.5% of group B. That's a lead of about 39 percentage points for B."
+    },
+    {
+      "start": 96,
+      "end": 109,
+      "text": "Now we learn that students could choose a basic test or an advanced test. Let's compare students who took the same test."
+    },
+    {
+      "start": 142,
+      "end": 156,
+      "text": "The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed."
+    },
+    {
+      "start": 174,
+      "end": 188,
+      "text": "That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points."
+    },
+    {
+      "start": 215,
+      "end": 232,
+      "text": "On the advanced test, 30 out of 100 passed in A and 2 out of 10 passed in B. That's 30% versus 20%."
+    },
+    {
+      "start": 263,
+      "end": 279,
+      "text": "A leads on both tests, yet B leads overall. This reversal is called Simpson's paradox."
+    },
+    {
+      "start": 307,
+      "end": 321,
+      "text": "Where do the weights come from? Multiply each test's pass rate by the share of students who took it, then add the two products."
+    },
+    {
+      "start": 340,
+      "end": 354,
+      "text": "In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A's overall result."
+    },
+    {
+      "start": 381,
+      "end": 398,
+      "text": "In group B, 100 of the 110 students took the basic test. The two groups use different weights."
+    },
+    {
+      "start": 427,
+      "end": 445,
+      "text": "Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree."
+    },
+    {
+      "start": 478,
+      "end": 491,
+      "text": "What if we gave both groups the same mix of tests? We'd use the same weights."
+    },
+    {
+      "start": 512,
+      "end": 529,
+      "text": "Try equal weights. If half the students in each group take the basic test and half take the advanced test, A's pass rate is 60% and B's is 50%."
+    },
+    {
+      "start": 560,
+      "end": 577,
+      "text": "The right weights depend on the population you want to describe."
+    },
+    {
+      "start": 602,
+      "end": 618,
+      "text": "We can't infer cause from these numbers alone. Prior knowledge and the students' own choices could affect the results."
+    },
+    {
+      "start": 632,
+      "end": 646,
+      "text": "Next time you compare two percentages, check the denominators, look at the groups and ask who the result should apply to."
+    }
+  ]
+}

@@ -108,7 +108,26 @@ details{margin:14px 0 0;color:var(--body)}
 summary{font-size:14px;color:var(--accent);font-weight:570}
 .results{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px}
 .results button{color:var(--accent);flex:none}
-.segment{padding:13px 10px;border-radius:9px}
+#return{font-size:14px;font-weight:600;color:var(--accent);padding:6px 0}
+#return:hover,.results button:hover{text-decoration:underline}
+:lang(en) .notice{font-size:14px;line-height:1.55}
+:lang(en) .tabs{gap:clamp(10px,3.5vw,30px)}
+@media(max-width:400px){
+  :lang(en) .tabs button{font-size:14px;gap:4px}
+  :lang(en) .tabs span{padding:1px 4px}
+}
+.segment,.saved-row{padding:12px 8px;border-radius:9px;grid-template-columns:80px minmax(0,1fr) 32px}
+.pin{width:32px;height:32px;display:grid;place-items:center;align-self:start;color:var(--soft);border-radius:8px}
+.pin:hover{background:var(--line)}
+.pin[aria-pressed=true]{color:var(--accent)}
+.pin[aria-pressed=true] svg{fill:currentColor}
+.saved-row{border-bottom:1px solid var(--line);border-radius:0}
+#saved .results{flex-wrap:wrap}
+#export-saved{font-weight:600}
+@media(max-width:520px){
+  :lang(en) .tabs button:not([data-tab=saved]) span{display:none}
+  :lang(en) .tabs{justify-content:space-between;gap:4px}
+}
 .segment:hover{background:var(--tint-2)}
 .segment.current{background:var(--tint)}
 mark{background:var(--hl);color:#262416;border-radius:3px}
@@ -146,7 +165,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   dd{margin-top:5px}
   .heading{margin:25px 0 8px;font-size:18px}
   .point,.segment{grid-template-columns:74px 1fr;gap:6px}
-  .segment{padding:11px 4px}
+  .segment,.saved-row{grid-template-columns:72px minmax(0,1fr) 32px;padding:11px 0;gap:4px}
   .cue{font-size:11px;padding:5px}
   .player{gap:5px}
   .player label{display:none}
@@ -155,7 +174,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 @media print{
   :root,:root[data-theme=dark]{--paper:white;--card:white;--ink:black;--body:#222;--line:#ddd;--accent:#16463d;--soft:#444;--tint:#f2f4f2;color-scheme:light}
   body{font-size:10pt}
-  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop{display:none!important}
+  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop,.pin{display:none!important}
   .layout,main{display:block;width:100%;max-width:none}
   .hero{padding:0 0 15px}
   .lead,.quiz-card,.point,.segment,dl>div{break-inside:avoid}
@@ -171,6 +190,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#087362" stroke="none"/><path d="M8 14v5m4-10v14m4-10v7m4-12v15m4-10v5" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12v17L12 16l-6 4.5z"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
 <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9.1 9.1 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
@@ -213,16 +233,27 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
       <h1>辛普森悖论</h1>
       <div class="metadata"><span>虚构示例</span>10:46 · 17 条转写</div>
     </div>
-    <div class="bar"><div class="tabs" aria-label="切换复习视图"><button type="button" data-tab="notes" aria-controls="notes">笔记</button><button type="button" data-tab="text" aria-controls="text">逐字稿<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">自测<span>3</span></button></div></div>
+    <div class="bar"><div class="tabs" aria-label="切换复习视图"><button type="button" data-tab="notes" aria-controls="notes">笔记</button><button type="button" data-tab="text" aria-controls="text">逐字稿<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">自测<span>3</span></button><button type="button" data-tab="saved" aria-controls="saved">收藏<span id="saved-count">0</span></button></div>
+      <button id="return" type="button" hidden>← 返回匹配项</button>
+    </div>
     <div id="notes" class="panel"><section class="lead"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-focus"></use></svg> 本讲要点</div><h2>每一组都领先，为什么合起来却落后？</h2><p>同一份成绩表里，方法 A 在基础题和进阶题上都领先 10 个百分点，合并后却落后约 39 个百分点。关键在于选题比例。用 A 的同学大多做进阶题，用 B 的同学大多做基础题。把两种难度的权重统一后，再来比较两种方法。</p></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>关键概念</h2><dl><div><dt>辛普森悖论</dt><dd>各层内的比较方向一致，合并数据后方向反转。</dd></div><div><dt>加权平均</dt><dd>每层的通过率乘以该层人数占比，再求和。</dd></div><div><dt>标准化</dt><dd>用同一套目标人群权重比较各组。</dd></div></dl><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>章节笔记</h2><p class="hint">点击时间定位原文。≈ 表示近似位置，请结合上下文核对。</p><section class="chapter" id="ch-1"><h3><span>01</span> 先看总体通过率</h3><div class="point"><button class="cue" type="button" data-seek="28.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 00:28">≈ 00:28</button><p>两组各有 110 人，A 组 39 人通过，B 组 82 人通过。</p></div><div class="point"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>A 的总通过率约为 35.5%，B 约为 74.5%。</p></div><div class="terms"><span>总体通过率</span><span>分母</span></div></section><section class="chapter" id="ch-2"><h3><span>02</span> 按题目难度分层</h3><div class="point"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>基础题中，A 的通过率是 90%，B 是 80%。</p></div><div class="point"><button class="cue" type="button" data-seek="215.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 03:35">≈ 03:35</button><p>进阶题的通过率分别为 30% 和 20%，A 仍领先 10 个百分点。</p></div><div class="point"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>两种难度下 A 都领先，合起来却是 B 更高。</p></div><div class="terms"><span>分层</span><span>辛普森悖论</span></div></section><section class="chapter" id="ch-3"><h3><span>03</span> 找到反转的原因</h3><div class="point"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。</p></div><div class="point"><button class="cue" type="button" data-seek="381.0" title="近似定位，需核对原文" aria-label="近似定位，需核对原文 06:21">≈ 06:21</button><p>A 组大多做进阶题，B 组大多做基础题，两个平均数的权重不同。</p></div><div class="terms"><span>加权平均</span></div></section><section class="chapter" id="ch-4"><h3><span>04</span> 换成同一组权重</h3><div class="point"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。</p></div><div class="point"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>实际权重要根据目标人群来选。</p></div><div class="point"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>分层结果也不能单独证明哪种复习方法让成绩提高了。</p></div><div class="terms"><span>标准化</span><span>因果推断</span></div></section><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>课堂例子</h2><ul><li>基础题通过率　A 组 9/10 = 90%，B 组 80/100 = 80%。</li><li>进阶题通过率　A 组 30/100 = 30%，B 组 2/10 = 20%。</li><li>合并通过率　A 组 39/110 ≈ 35.5%，B 组 82/110 ≈ 74.5%。</li></ul></div>
     <div id="text" class="panel">
       <div class="results"><span id="results" role="status"></span><button id="reset" hidden>清除搜索</button></div>
-      <div id="lines"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="定位原句" aria-label="定位原句 00:00">00:00</button><p>假设同学们在课前可以选 A 或 B 两种复习方法。期末到了，我们想比较哪种方法的通过率更高。</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="定位原句" aria-label="定位原句 00:28">00:28</button><p>两个班各有 110 人。A 组有 39 人通过，B 组有 82 人通过。光看这张表，你会推荐哪一种？</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>直接相除，A 的总通过率约为 35.5%，B 约为 74.5%。表面上 B 领先将近 39 个百分点。</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="定位原句" aria-label="定位原句 01:36">01:36</button><p>现在再给大家一列数据。两组学生选择的练习有基础题，也有进阶题。先把难度固定下来再比较。</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>只看基础题。用 A 的 10 人里有 9 人通过，用 B 的 100 人里有 80 人通过。</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>基础题中，A 的通过率是 90%，B 是 80%。A 领先 10 个百分点。</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="定位原句" aria-label="定位原句 03:35">03:35</button><p>进阶题中，A 是 100 人通过 30 人，B 是 10 人通过 2 人。换成比例就是 30% 和 20%。</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>两种难度下 A 都领先，合起来却是 B 更高。这种组内和总体比较方向反转的现象叫作辛普森悖论。</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>把总通过率拆开看。每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="定位原句" aria-label="定位原句 05:40">05:40</button><p>用 A 的同学有 100 人做进阶题，只有 10 人做基础题。所以低通过率那一层，在 A 组权重特别大。</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="定位原句" aria-label="定位原句 06:21">06:21</button><p>相反，B 组的 110 人里有 100 人做基础题。两组的加权平均使用了不同的权重。</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="定位原句" aria-label="定位原句 07:07">07:07</button><p>把分子还原也能验证。A 的通过人数是 9 加 30 等于 39，B 是 80 加 2 等于 82。两张表没有矛盾。</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="定位原句" aria-label="定位原句 07:58">07:58</button><p>如果希望在同样的题目难度分布下做比较，可以给两组使用相同的权重。</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>假设目标人群里，两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。这次 A 领先。</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>等权只是一种假设，实际权重要根据目标人群来选。不同的研究问题可能需要不同的比较方式。</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>分层结果也不能单独证明哪种复习方法让成绩提高了。学生基础和自主选择仍可能影响结果。</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="定位原句" aria-label="定位原句 10:32">10:32</button><p>下次看到两个百分比，先找分母，再看分组，最后问一句，我们到底想把这个结果用在哪一群人身上？</p></div></div>
+      <div id="lines" data-source="ee8cef8cba51e83047c5"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="定位原句" aria-label="定位原句 00:00">00:00</button><p>假设同学们在课前可以选 A 或 B 两种复习方法。期末到了，我们想比较哪种方法的通过率更高。</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="定位原句" aria-label="定位原句 00:28">00:28</button><p>两个班各有 110 人。A 组有 39 人通过，B 组有 82 人通过。光看这张表，你会推荐哪一种？</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>直接相除，A 的总通过率约为 35.5%，B 约为 74.5%。表面上 B 领先将近 39 个百分点。</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="定位原句" aria-label="定位原句 01:36">01:36</button><p>现在再给大家一列数据。两组学生选择的练习有基础题，也有进阶题。先把难度固定下来再比较。</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>只看基础题。用 A 的 10 人里有 9 人通过，用 B 的 100 人里有 80 人通过。</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>基础题中，A 的通过率是 90%，B 是 80%。A 领先 10 个百分点。</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="定位原句" aria-label="定位原句 03:35">03:35</button><p>进阶题中，A 是 100 人通过 30 人，B 是 10 人通过 2 人。换成比例就是 30% 和 20%。</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>两种难度下 A 都领先，合起来却是 B 更高。这种组内和总体比较方向反转的现象叫作辛普森悖论。</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>把总通过率拆开看。每一组的总通过率，等于各难度通过率乘以相应人数占比，再相加。</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="定位原句" aria-label="定位原句 05:40">05:40</button><p>用 A 的同学有 100 人做进阶题，只有 10 人做基础题。所以低通过率那一层，在 A 组权重特别大。</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="定位原句" aria-label="定位原句 06:21">06:21</button><p>相反，B 组的 110 人里有 100 人做基础题。两组的加权平均使用了不同的权重。</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="定位原句" aria-label="定位原句 07:07">07:07</button><p>把分子还原也能验证。A 的通过人数是 9 加 30 等于 39，B 是 80 加 2 等于 82。两张表没有矛盾。</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="定位原句" aria-label="定位原句 07:58">07:58</button><p>如果希望在同样的题目难度分布下做比较，可以给两组使用相同的权重。</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>假设目标人群里，两种难度各占一半。A 的标准化通过率是 60%，B 是 50%。这次 A 领先。</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>等权只是一种假设，实际权重要根据目标人群来选。不同的研究问题可能需要不同的比较方式。</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>分层结果也不能单独证明哪种复习方法让成绩提高了。学生基础和自主选择仍可能影响结果。</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="定位原句" aria-label="定位原句 10:32">10:32</button><p>下次看到两个百分比，先找分母，再看分组，最后问一句，我们到底想把这个结果用在哪一群人身上？</p></div></div>
     </div>
     <div id="quiz" class="panel"><div class="mastery"><b id="progress"></b><progress value="0" max="3" aria-label="自测掌握进度"></progress></div><article class="quiz-card"><h3><span>01</span>A 在两层里都领先，为什么总通过率却更低？</h3><details><summary>查看参考答案</summary><p>A 组 110 人中有 100 人做低通过率的进阶题。B 组恰好相反。不同的权重让总体排名发生了反转。</p></details><label><input type="checkbox" data-card="1"> 我已掌握</label></article><article class="quiz-card"><h3><span>02</span>如果两类题各占一半，两种方法的通过率分别是多少？</h3><details><summary>查看参考答案</summary><p>A 为 (90% + 30%) ÷ 2 = 60%，B 为 (80% + 20%) ÷ 2 = 50%。A 领先 10 个百分点。</p></details><label><input type="checkbox" data-card="2"> 我已掌握</label></article><article class="quiz-card"><h3><span>03</span>可以据此断定方法 A 会提高成绩吗？</h3><details><summary>查看参考答案</summary><p>还不能。学生原有基础、选题和选择复习方法的方式都可能影响结果，还需要更合适的研究设计。</p></details><label><input type="checkbox" data-card="3"> 我已掌握</label></article></div>
-    <footer>Pipeline Digest 2.0.0 · 合成节选 · demo</footer>
+    <div id="saved" class="panel" hidden>
+      <div class="results">
+        <span id="empty-saved">在逐字稿中点击书签，即可把原句和时间存到这里。</span>
+        <span id="storage-hint" data-warning="浏览器存储不可用，关闭前请导出复习单。" hidden>收藏保存在当前浏览器，请导出复习单以便留存。</span>
+        <button id="export-saved" type="button" hidden>导出复习单</button>
+      </div>
+      <div id="saved-list"></div>
+    </div>
+    <footer>Pipeline Digest 2.1.0 · 合成节选 · demo</footer>
   </main>
 </div>
+<template id="pin"><button type="button" class="pin" data-save="收藏原句" data-remove="移除收藏"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg></button></template>
 <template id="markdown"># 辛普森悖论
 
 统计学入门 · 10:46 · 虚构示例
@@ -283,6 +314,9 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   const $ = (s, el = document) => el.querySelector(s);
   const all = s => Array.from(document.querySelectorAll(s));
   const root = document.documentElement;
+  const english = root.lang === 'en';
+  const back = $('#return');
+  let contextRow = null;
   const tabs = all('[data-tab]');
   const panels = all('.panel');
   const cards = all('[data-card]');
@@ -301,6 +335,66 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   let searchTimer;
   function read(k) { try { return localStorage.getItem(k); } catch { return null; } }
   function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  // Store only indices. A different transcript must never share the same bookmarks.
+  const pinKey = 'digest.saved.' + $('#lines').dataset.source;
+  const saved = new Set();
+  try {
+    const indices = JSON.parse(read(pinKey));
+    if (Array.isArray(indices)) indices.forEach(i => {
+      if (Number.isInteger(i) && rows[i]) saved.add(i);
+    });
+  } catch {}
+  const ordered = () => Array.from(saved).sort((a,b) => a-b);
+  const stamp = row => $('.cue', row.el).textContent;
+  function labelPin(row, on) {
+    const pin = $('.pin', row.el);
+    pin.setAttribute('aria-pressed', String(on));
+    pin.title = on ? pin.dataset.remove : pin.dataset.save;
+    pin.setAttribute('aria-label', pin.title + ' ' + stamp(row));
+  }
+  const pinTemplate = $('#pin').content.firstElementChild;
+  rows.forEach((row, i) => {
+    const pin = pinTemplate.cloneNode(true);
+    pin.dataset.index = i;
+    row.el.append(pin);
+    labelPin(row, saved.has(i));
+  });
+  function savedPanel() {
+    $('#empty-saved').hidden = saved.size > 0;
+    $('#storage-hint').hidden = $('#export-saved').hidden = !saved.size;
+    const group = document.createDocumentFragment();
+    for (const i of ordered()) {
+      const row = rows[i];
+      const item = document.createElement('div');
+      item.className = 'point saved-row';
+      const p = document.createElement('p');
+      p.textContent = row.text;
+      const cue = $('.cue', row.el).cloneNode(true);
+      cue.dataset.index = i;
+      item.append(cue, p, $('.pin', row.el).cloneNode(true));
+      group.append(item);
+    }
+    $('#saved-list').replaceChildren(group);
+  }
+  document.addEventListener('click', event => {
+    const pin = event.target.closest('button.pin');
+    if (!pin) return;
+    const i = Number(pin.dataset.index);
+    const position = panel === 'saved' ? ordered().indexOf(i) : -1;
+    if (saved.has(i)) saved.delete(i);
+    else saved.add(i);
+    labelPin(rows[i], saved.has(i));
+    const data = JSON.stringify(ordered());
+    save(pinKey, data);
+    if (read(pinKey) !== data) $('#storage-hint').textContent = $('#storage-hint').dataset.warning;
+    $('#saved-count').textContent = saved.size;
+    if (panel === 'saved') {
+      savedPanel();
+      const remaining = all('#saved-list .pin');
+      (remaining[Math.min(position, remaining.length - 1)] || $('[data-tab="saved"]')).focus();
+    }
+  });
+  $('#saved-count').textContent = saved.size;
   function setTheme(theme) {
     root.dataset.theme = theme;
     $('#theme use').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
@@ -343,13 +437,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   }
   function show(next, top = true) {
     panel = next;
+    if (next === 'saved') savedPanel();
     panels.forEach(el => { el.hidden = el.id !== next; });
     tabs.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.tab === next)));
     if (top) window.scrollTo(0, 0);
     menu(false);
     progress();
   }
-  function filter() {
+  function filter(context = null) {
+    contextRow = context;
+    back.hidden = !context;
+    measure();
     const term = input.value.trim();
     const escaped = term.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
     const pattern = term ? new RegExp(escaped, 'ig') : null;
@@ -358,7 +456,8 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
       const {p, text} = row;
       const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
       const visible = !pattern || matches.length > 0;
-      row.el.hidden = !visible;
+      row.el.hidden = !visible && !context;
+      if (!visible && p.firstElementChild) p.textContent = text;
       if (!visible) continue;
       found++;
       if (matches.length) {
@@ -374,13 +473,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
         p.replaceChildren(fragment);
       } else if (p.firstElementChild) p.textContent = text;
     }
-    $('#results').textContent = term ? (found ? '找到 ' + found + ' 条相关原文' : '没有找到匹配的原文，请换个关键词。') :
-      '共 ' + rows.length + ' 条原文' + (audio ? '，点击时间回听。' : '，点击时间定位。');
+    const hint = english ? 'Select a timestamp for context' + (audio ? ' and playback.' : '.') :
+      '点击时间查看上下文' + (audio ? '并回听。' : '。');
+    const hits = english ? found + (found === 1 ? ' match' : ' matches') : '找到 ' + found + ' 条相关原文';
+    const empty = english ? 'No matches. Try another keyword.' : '没有找到匹配的原文，请换个关键词。';
+    const total = english ? rows.length + (rows.length === 1 ? ' passage' : ' passages') : '共 ' + rows.length + ' 条原文';
+    $('#results').textContent = term && !found ? empty : (term ? hits : total) + ' · ' + hint;
     $('#reset').hidden = !term;
   }
   function clearFilter() {
     clearTimeout(searchTimer);
-    if (input.value || !$('#reset').hidden) {
+    if (input.value || !$('#reset').hidden || contextRow) {
       input.value = '';
       filter();
     }
@@ -399,8 +502,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   input.onfocus = () => { previousTab = panel; menu(false); };
   input.oninput = () => {
     clearTimeout(searchTimer);
+    back.hidden = true;
+    contextRow = null;
     show('text');
     searchTimer = setTimeout(filter, 90);
+  };
+  back.onclick = () => {
+    const selected = contextRow;
+    if (!selected) return;
+    filter();
+    highlight(Number(selected.id.slice(4)), true);
+    $('.cue', selected).focus({preventScroll:true});
   };
   $('#reset').onclick = () => { clearFilter(); input.focus(); };
   document.addEventListener('keydown', event => {
@@ -438,24 +550,29 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
     const time = Number(cue.dataset.seek);
     if (panel !== 'text') { clearFilter(); show('text', false); }
     const row = cue.closest('.segment');
-    highlight(row ? Number(row.id.slice(4)) : locate(time), true);
+    if (row && input.value.trim() && !contextRow) {
+      clearTimeout(searchTimer);
+      filter(row);
+    }
+    const index = row ? Number(row.id.slice(4)) : (cue.dataset.index ? Number(cue.dataset.index) : locate(time));
+    highlight(index, true);
     if (audio) {
       audio.currentTime = time;
-      audio.play().catch(() => { $('#results').textContent = '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
+      audio.play().catch(() => { $('#results').textContent = english ? 'Check that the audio is in the same folder or try another browser.' : '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
     }
   });
   if (audio) {
     $('#speed').onchange = e => { audio.playbackRate = Number(e.target.value); };
     audio.ontimeupdate = () => {
       const i = locate(audio.currentTime);
-      if (i !== active && panel === 'text' && !input.value && !audio.paused) {
+      if (i !== active && panel === 'text' && (!input.value.trim() || contextRow) && !audio.paused) {
         highlight(i, $('#follow').checked);
       }
     };
   }
   function mastery() {
     const count = cards.filter(c => c.checked).length;
-    $('#progress').textContent = '已掌握 ' + count + ' / ' + cards.length;
+    $('#progress').textContent = (english ? 'Mastered ' : '已掌握 ') + count + ' / ' + cards.length;
     $('progress').value = count;
   }
   cards.forEach(card => {
@@ -464,14 +581,19 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
     card.onchange = () => { save(id, card.checked ? '1' : '0'); mastery(); };
   });
   if (cards.length) mastery();
-  $('#download').onclick = () => {
-    const blob = new Blob([$('#markdown').content.textContent], {type:'text/markdown;charset=utf-8'});
+  function download(name, text, type) {
+    const blob = new Blob([text], {type:type + ';charset=utf-8'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'summary.md';
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     menu(false);
+  }
+  $('#download').onclick = () => download('summary.md', $('#markdown').content.textContent, 'text/markdown');
+  $('#export-saved').onclick = () => {
+    const lines = ordered().map(i => '[' + stamp(rows[i]) + '] ' + rows[i].text);
+    download('review.txt', $('h1').textContent + '\n\n' + lines.join('\n\n') + '\n', 'text/plain');
   };
   $('#print').onclick = () => window.print();
   let closed = [];

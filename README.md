@@ -1,22 +1,30 @@
 # Pipeline Digest · 复旦课堂复习笔记
 
 [![Tests](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yokipan77-gif/fudan_pipeline-digest/actions/workflows/ci.yml)
-**[English overview & quick start](docs/README.en.md)** · [中文使用手册](USAGE.md) · [下载 v2.0.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · [从 v1 升级](docs/MIGRATION.md) · [MIT](LICENSE)
+**[English overview & quick start](docs/README.en.md)** · [中文使用手册](USAGE.md) · [下载 v2.1.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.1.0) · [从 v1 升级](docs/MIGRATION.md) · [MIT](LICENSE)
 
-Pipeline Digest turns lecture recordings into searchable offline notes. Transcribe on your own GPU or CPU, add optional AI summaries, and click a timestamp to hear the original explanation. [Try the English example](docs/README.en.md#try-the-english-example) without a Fudan account or API key.
+**Turn lecture recordings into searchable offline notes.** Find a phrase, replay the explanation and save just the passages you need for your next study session. Use your own recordings or captions. No Fudan account is required.
 
-把你获准处理的 **复旦 icourse 回放、本地音视频或已有字幕**，整理成一份可以搜索、回听和自测的离线笔记。
+[**Try the English lesson**](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/simpsons-paradox.en.html) · [Watch four short demos](docs/DEMOS.md) · [See a real local AI run](docs/showcase/qwen3-4b.en.md) · [Share feedback](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new?template=trial.yml)
+
+Open the downloaded HTML in a browser and search for `weights`. Select **08:32** to see how the comparison changes when each test gets equal weight. No install, key or GPU needed.
+
+把你获准处理的 **复旦 icourse 回放、本地音视频或已有字幕** 整理成离线笔记。按关键词找到老师讲过的那句话，点时间回听，把重点原句和时间导出为自己的考前复习单。
 
 语音识别在你的电脑上运行。你可以用 NVIDIA GPU 加速，也可以用 CPU。默认只摘录原句。需要 AI 归纳时，可以选本机大模型或 DeepSeek 等云端服务。
 
-**[下载单文件示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/preview.html)**，用浏览器打开，按 `/` 搜索“权重”，再点时间看上下文。示例是虚构的统计学短课，内容经过人工整理，不含真实课堂或音频。
+**[下载单文件示例](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/preview.html)**，用浏览器打开，按 `/` 搜索“权重”，再点时间看上下文。示例是虚构的统计学短课，内容经过人工整理，不含真实课堂或音频。
 
-![离线复习页，左侧按章节导航，右侧阅读本讲要点和关键概念](docs/assets/readme-hero.png)
+[![Search for weights, open 08:32 in context and return to the five matches · 按关键词找到原句，查看前后文再返回匹配项](docs/assets/find-a-passage.gif)](docs/DEMOS.md)
 
-想判断本机 AI 能做到什么，直接对照同一份输入的 [Qwen3 4B 实跑笔记](docs/showcase/qwen3-4b.md) 和 [17 条原文](src/sample/transcript.json)。[下载实跑 HTML](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.0.0/qwen3-4b.html) 可点击时间核对出处。[测试记录](TEST.md) 说明了运行参数及限度。
+**试用时哪一步最费劲？** 可以用中文或英文[留一句反馈](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new?template=trial.yml)。只用虚构示例描述操作，保护自己的课堂资料。
+
+想判断本机 AI 能做到什么，直接对照同一份输入的 [Qwen3 4B 实跑笔记](docs/showcase/qwen3-4b.md) 和 [17 条原文](src/sample/transcript.json)。[下载实跑 HTML](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/qwen3-4b.html) 可点击时间核对出处。[测试记录](TEST.md) 说明了运行参数及限度。
 
 <details>
-<summary>看搜索结果和手机自测界面</summary>
+<summary>查看中文笔记、搜索和手机自测界面</summary>
+
+![离线复习页，左侧按章节导航，右侧阅读本讲要点和关键概念](docs/assets/readme-hero.png)
 
 <p>
   <img width="74%" src="docs/assets/readme-search.png" alt="深色模式的原文检索">
@@ -34,9 +42,10 @@ Pipeline Digest turns lecture recordings into searchable offline notes. Transcri
 git clone https://github.com/yokipan77-gif/fudan_pipeline-digest.git
 cd fudan_pipeline-digest
 python -m src.pipeline --demo --open
+python -m src.pipeline --demo --output-language en --open
 ```
 
-**Windows 桌面版**　安装带 Tk 的 Python 后，[下载并解压源码](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/tags/v2.0.0.zip)。双击 `start.cmd` 就能看示例、导入字幕。要处理视频，先双击 `install.cmd` 选择普通版或 NVIDIA 运行库，再打开 `start.cmd`。安装脚本只在项目目录创建或使用 `.venv`。
+**Windows 桌面版**　安装带 Tk 的 Python 后，[下载并解压源码](https://github.com/yokipan77-gif/fudan_pipeline-digest/archive/refs/tags/v2.1.0.zip)。双击 `start.cmd` 就能看示例、导入字幕。要处理视频，先双击 `install.cmd` 选择普通版或 NVIDIA 运行库，再打开 `start.cmd`。安装脚本只在项目目录创建或使用 `.venv`。
 
 **命令行**　推荐 Python 3.12。在项目根目录执行以下命令。终端没有激活虚拟环境时，用虚拟环境内的 Python 运行后续命令。
 
@@ -58,6 +67,9 @@ python -m src.pipeline --input "lecture.srt" --open
 
 # 本地视频，先用较小的语音模型试跑
 python -m src.pipeline --input "lecture.mp4" --model small --open
+
+# 英语录音，生成英文笔记。原文保留录音语言
+python -m src.pipeline --input "lecture.mp4" --model small --language en --output-language en --open
 
 # 复旦 icourse，换成你有权访问的实际回放链接
 python -m src.pipeline "https://icourse.fudan.edu.cn/livingroom?course_id=COURSE_ID&sub_id=SUB_ID" --open
@@ -87,6 +99,7 @@ python -m src.pipeline --input src/sample/transcript.json --title "辛普森悖�
 打开终端最后打印的 `summary.html`。双击 HTML 即可阅读，保留同目录的 `audio.opus` 或 `audio.wav` 就能点时间回听。另有 `summary.md`、`transcript.txt`、`.srt`、`.vtt` 和 JSON，方便继续编辑或导入其他工具。
 
 - **找原话**　按 `/` 搜索。章节时间来自转写，`≈` 表示相关原句的建议位置。转写和 AI 总结都可能出错，重要结论请回听。
+- **做复习单**　点击逐字稿旁的书签，在「收藏」导出 `review.txt`。文件只包含课名、所选原句和时间。换浏览器或移动网页前记得导出。
 - **中断后继续**　重复原命令。程序核对音轨、模型、转写内容和提示词，复用匹配的进度。已有笔记目录也可以用 `--resume` 离线继续。
 - **整理一整门课**　用 `--course-id COURSE_ID --list` 查看目录，再用 `--course-id COURSE_ID --all --limit 2` 先试两节。`index.html` 可以查找章节，`batch.json` 记录失败项。
 - **跨课找一句话**　用 `--library "笔记上级目录"` 创建离线全文索引。输入关键词，点选原句即可跳到对应节次和时间。这个文件包含多节课的全文，请妥善保管。
@@ -98,6 +111,6 @@ python -m src.pipeline --input src/sample/transcript.json --title "辛普森悖�
 
 请勿上传登录信息、密钥、真实课程、生成的报告或缓存。遇到问题，用虚构数据复现后再[提交 Issue](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new/choose)。本项目为个人开源工具，与学校及相关平台无隶属关系。
 
-[版本记录](CHANGELOG.md) · [验证与已知限制](TEST.md) · [参与开发](CONTRIBUTING.md) · [隐私与安全](SECURITY.md)
+[版本记录](CHANGELOG.md) · [验证与已知限制](TEST.md) · [参与开发](CONTRIBUTING.md) · [项目反馈统计](docs/ENGAGEMENT.md) · [隐私与安全](SECURITY.md)
 
 作者 **复旦yoki** · [MIT License](LICENSE)

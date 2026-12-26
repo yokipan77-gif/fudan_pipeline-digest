@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Check dependency-free demo
-        run: python -S -m src.pipeline --demo
+        run: |
+          python -S -m src.pipeline --demo
+          python -S -m src.pipeline --demo --output-language en
       - name: Install test tools
         run: python -m pip install ".[dev]" numpy
       - name: Lint
@@ -45,6 +47,7 @@ jobs:
           python -m scripts.validate_release --wheel dist
           python -m pip install --force-reinstall --no-deps --no-index --find-links dist fudan-pipeline-digest
           fudan-digest --demo --output-dir output/wheel-test
+          fudan-digest --demo --output-language en --output-dir output/wheel-test
 
   browser:
     runs-on: ubuntu-latest

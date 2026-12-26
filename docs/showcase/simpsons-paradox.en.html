@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -108,7 +108,26 @@ details{margin:14px 0 0;color:var(--body)}
 summary{font-size:14px;color:var(--accent);font-weight:570}
 .results{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px}
 .results button{color:var(--accent);flex:none}
-.segment{padding:13px 10px;border-radius:9px}
+#return{font-size:14px;font-weight:600;color:var(--accent);padding:6px 0}
+#return:hover,.results button:hover{text-decoration:underline}
+:lang(en) .notice{font-size:14px;line-height:1.55}
+:lang(en) .tabs{gap:clamp(10px,3.5vw,30px)}
+@media(max-width:400px){
+  :lang(en) .tabs button{font-size:14px;gap:4px}
+  :lang(en) .tabs span{padding:1px 4px}
+}
+.segment,.saved-row{padding:12px 8px;border-radius:9px;grid-template-columns:80px minmax(0,1fr) 32px}
+.pin{width:32px;height:32px;display:grid;place-items:center;align-self:start;color:var(--soft);border-radius:8px}
+.pin:hover{background:var(--line)}
+.pin[aria-pressed=true]{color:var(--accent)}
+.pin[aria-pressed=true] svg{fill:currentColor}
+.saved-row{border-bottom:1px solid var(--line);border-radius:0}
+#saved .results{flex-wrap:wrap}
+#export-saved{font-weight:600}
+@media(max-width:520px){
+  :lang(en) .tabs button:not([data-tab=saved]) span{display:none}
+  :lang(en) .tabs{justify-content:space-between;gap:4px}
+}
 .segment:hover{background:var(--tint-2)}
 .segment.current{background:var(--tint)}
 mark{background:var(--hl);color:#262416;border-radius:3px}
@@ -146,7 +165,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   dd{margin-top:5px}
   .heading{margin:25px 0 8px;font-size:18px}
   .point,.segment{grid-template-columns:74px 1fr;gap:6px}
-  .segment{padding:11px 4px}
+  .segment,.saved-row{grid-template-columns:72px minmax(0,1fr) 32px;padding:11px 0;gap:4px}
   .cue{font-size:11px;padding:5px}
   .player{gap:5px}
   .player label{display:none}
@@ -155,7 +174,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 @media print{
   :root,:root[data-theme=dark]{--paper:white;--card:white;--ink:black;--body:#222;--line:#ddd;--accent:#16463d;--soft:#444;--tint:#f2f4f2;color-scheme:light}
   body{font-size:10pt}
-  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop{display:none!important}
+  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop,.pin{display:none!important}
   .layout,main{display:block;width:100%;max-width:none}
   .hero{padding:0 0 15px}
   .lead,.quiz-card,.point,.segment,dl>div{break-inside:avoid}
@@ -167,10 +186,11 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 }
 </style>
 </head>
-<body data-key="a7e0e64f9b5505946d21">
+<body data-key="ad2c49743753e711cca7">
 <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#087362" stroke="none"/><path d="M8 14v5m4-10v14m4-10v7m4-12v15m4-10v5" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12v17L12 16l-6 4.5z"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
 <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zM17 11h1"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9.1 9.1 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
@@ -186,12 +206,12 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 
 <header>
   <div class="wrap head">
-    <button id="menu" class="square" aria-label="打开章节目录" aria-expanded="false" aria-controls="rail"><svg class="icon"><use href="#i-menu"/></svg></button>
-    <a class="brand" href="#top" aria-label="Pipeline Digest 回到顶部"><svg width="34" height="34"><use href="#i-logo"/></svg><span>Pipeline Digest</span></a>
+    <button id="menu" class="square" aria-label="Open chapter list" aria-expanded="false" aria-controls="rail"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <a class="brand" href="#top" aria-label="Pipeline Digest Back to top"><svg width="34" height="34"><use href="#i-logo"/></svg><span>Pipeline Digest</span></a>
     <div class="tools">
-      <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="查找原文" autocomplete="off" aria-label="查找原文"><kbd>/</kbd></label>
-      <button class="square" id="print" title="打印或另存为 PDF" aria-label="打印或另存为 PDF"><svg class="icon"><use href="#i-print"/></svg></button>
-      <button class="square" id="theme" title="切换明暗主题" aria-label="切换明暗主题"><svg class="icon"><use href="#i-moon"/></svg></button>
+      <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search transcript" autocomplete="off" aria-label="Search transcript"><kbd>/</kbd></label>
+      <button class="square" id="print" title="Print or save as PDF" aria-label="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
+      <button class="square" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode"><svg class="icon"><use href="#i-moon"/></svg></button>
     </div>
   </div>
   <div class="reading"></div>
@@ -199,33 +219,44 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 <div id="backdrop" hidden></div>
 <div class="wrap layout" id="top">
   <aside id="rail">
-    <div class="rail-title">章节目录 <span>2</span></div>
-    <nav aria-label="章节目录"><a class="chapter-link" href="#ch-1"><span>01</span><b>The basic test first</b><time>00:00</time></a><a class="chapter-link" href="#ch-2"><span>02</span><b>Try equal weights</b><time>08:32</time></a></nav>
+    <div class="rail-title">Chapters <span>2</span></div>
+    <nav aria-label="Chapters"><a class="chapter-link" href="#ch-1"><span>01</span><b>The basic test first</b><time>00:00</time></a><a class="chapter-link" href="#ch-2"><span>02</span><b>Try equal weights</b><time>08:32</time></a></nav>
     <div class="actions">
-      <button id="download"><svg class="icon"><use href="#i-down"/></svg>导出 Markdown</button>
+      <button id="download"><svg class="icon"><use href="#i-down"/></svg>Export Markdown</button>
 
     </div>
-    <p class="notice">根据原文自动选句，未调用大语言模型。</p>
+    <p class="notice">Passages selected locally from the transcript. No language model was used.</p>
   </aside>
   <main>
     <div class="hero">
-      <div class="eyebrow">导入字幕</div>
+      <div class="eyebrow">Fictional statistics lecture · Selected passages</div>
       <h1>Simpson&#x27;s paradox</h1>
-      <div class="metadata"><span>本地原文摘录</span>10:46 · 17 条转写</div>
+      <div class="metadata"><span>Local excerpts</span>10:46 · 17 passages</div>
     </div>
-    <div class="bar"><div class="tabs" aria-label="切换复习视图"><button type="button" data-tab="notes" aria-controls="notes">笔记</button><button type="button" data-tab="text" aria-controls="text">逐字稿<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">自测<span>2</span></button></div></div>
-    <div id="notes" class="panel"><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>原文摘录</h2><p class="hint">点击时间定位原文。≈ 表示近似位置，请结合上下文核对。</p><section class="chapter" id="ch-1"><h3><span>01</span> The basic test first</h3><div class="point"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div><div class="point"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div><div class="point"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</p></div><div class="point"><button class="cue" type="button" data-seek="427.0" title="定位原句" aria-label="定位原句 07:07">07:07</button><p>Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree.</p></div></section><section class="chapter" id="ch-2"><h3><span>02</span> Try equal weights</h3><div class="point"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div></section></div>
+    <div class="bar"><div class="tabs" aria-label="Review sections"><button type="button" data-tab="notes" aria-controls="notes">Notes</button><button type="button" data-tab="text" aria-controls="text">Transcript<span>17</span></button><button type="button" data-tab="quiz" aria-controls="quiz">Quiz<span>2</span></button><button type="button" data-tab="saved" aria-controls="saved">Saved<span id="saved-count">0</span></button></div>
+      <button id="return" type="button" hidden>← Back to matches</button>
+    </div>
+    <div id="notes" class="panel"><h2 class="heading"><svg class="icon" aria-hidden="true"><use href="#i-note"></use></svg>Excerpts</h2><p class="hint">Select a timestamp to read the source. Check approximate matches (≈) in context.</p><section class="chapter" id="ch-1"><h3><span>01</span> The basic test first</h3><div class="point"><button class="cue" type="button" data-seek="142.0" title="Go to the original passage" aria-label="Go to the original passage 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div><div class="point"><button class="cue" type="button" data-seek="263.0" title="Go to the original passage" aria-label="Go to the original passage 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div><div class="point"><button class="cue" type="button" data-seek="307.0" title="Go to the original passage" aria-label="Go to the original passage 05:07">05:07</button><p>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</p></div><div class="point"><button class="cue" type="button" data-seek="427.0" title="Go to the original passage" aria-label="Go to the original passage 07:07">07:07</button><p>Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree.</p></div></section><section class="chapter" id="ch-2"><h3><span>02</span> Try equal weights</h3><div class="point"><button class="cue" type="button" data-seek="512.0" title="Go to the original passage" aria-label="Go to the original passage 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div></section></div>
     <div id="text" class="panel">
-      <div class="results"><span id="results" role="status"></span><button id="reset" hidden>清除搜索</button></div>
-      <div id="lines"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="定位原句" aria-label="定位原句 00:00">00:00</button><p>Suppose students can choose between two study methods, A and B. Which one has the higher pass rate?</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="定位原句" aria-label="定位原句 00:28">00:28</button><p>Each group has 110 students. In group A, 39 passed. In group B, 82 passed. Which method would you recommend?</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="定位原句" aria-label="定位原句 01:02">01:02</button><p>Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 percentage points for B.</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="定位原句" aria-label="定位原句 01:36">01:36</button><p>Now we learn that students could choose a basic test or an advanced test. Let&#x27;s compare students who took the same test.</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="定位原句" aria-label="定位原句 02:54">02:54</button><p>That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="定位原句" aria-label="定位原句 03:35">03:35</button><p>On the advanced test, 30 out of 100 passed in A and 2 out of 10 passed in B. That&#x27;s 30% versus 20%.</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="定位原句" aria-label="定位原句 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="定位原句" aria-label="定位原句 05:07">05:07</button><p>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="定位原句" aria-label="定位原句 05:40">05:40</button><p>In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A&#x27;s overall result.</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="定位原句" aria-label="定位原句 06:21">06:21</button><p>In group B, 100 of the 110 students took the basic test. The two groups use different weights.</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="定位原句" aria-label="定位原句 07:07">07:07</button><p>Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree.</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="定位原句" aria-label="定位原句 07:58">07:58</button><p>What if we gave both groups the same mix of tests? We&#x27;d use the same weights.</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="定位原句" aria-label="定位原句 09:20">09:20</button><p>The right weights depend on the population you want to describe.</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="定位原句" aria-label="定位原句 10:02">10:02</button><p>We can&#x27;t infer cause from these numbers alone. Prior knowledge and the students&#x27; own choices could affect the results.</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="定位原句" aria-label="定位原句 10:32">10:32</button><p>Next time you compare two percentages, check the denominators, look at the groups and ask who the result should apply to.</p></div></div>
+      <div class="results"><span id="results" role="status"></span><button id="reset" hidden>Clear search</button></div>
+      <div id="lines" data-source="b590b6384dbe9b4907c4"><div class="segment" data-start="0.0" data-end="13.0" id="seg-0"><button class="cue" type="button" data-seek="0.0" title="Go to the original passage" aria-label="Go to the original passage 00:00">00:00</button><p>Suppose students can choose between two study methods, A and B. Which one has the higher pass rate?</p></div><div class="segment" data-start="28.0" data-end="40.0" id="seg-1"><button class="cue" type="button" data-seek="28.0" title="Go to the original passage" aria-label="Go to the original passage 00:28">00:28</button><p>Each group has 110 students. In group A, 39 passed. In group B, 82 passed. Which method would you recommend?</p></div><div class="segment" data-start="62.0" data-end="78.0" id="seg-2"><button class="cue" type="button" data-seek="62.0" title="Go to the original passage" aria-label="Go to the original passage 01:02">01:02</button><p>Overall, 35.5% of group A passed, compared with 74.5% of group B. That&#x27;s a lead of about 39 percentage points for B.</p></div><div class="segment" data-start="96.0" data-end="109.0" id="seg-3"><button class="cue" type="button" data-seek="96.0" title="Go to the original passage" aria-label="Go to the original passage 01:36">01:36</button><p>Now we learn that students could choose a basic test or an advanced test. Let&#x27;s compare students who took the same test.</p></div><div class="segment" data-start="142.0" data-end="156.0" id="seg-4"><button class="cue" type="button" data-seek="142.0" title="Go to the original passage" aria-label="Go to the original passage 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div><div class="segment" data-start="174.0" data-end="188.0" id="seg-5"><button class="cue" type="button" data-seek="174.0" title="Go to the original passage" aria-label="Go to the original passage 02:54">02:54</button><p>That gives A a 90% pass rate on the basic test and B an 80% pass rate. A leads by 10 percentage points.</p></div><div class="segment" data-start="215.0" data-end="232.0" id="seg-6"><button class="cue" type="button" data-seek="215.0" title="Go to the original passage" aria-label="Go to the original passage 03:35">03:35</button><p>On the advanced test, 30 out of 100 passed in A and 2 out of 10 passed in B. That&#x27;s 30% versus 20%.</p></div><div class="segment" data-start="263.0" data-end="279.0" id="seg-7"><button class="cue" type="button" data-seek="263.0" title="Go to the original passage" aria-label="Go to the original passage 04:23">04:23</button><p>A leads on both tests, yet B leads overall. This reversal is called Simpson&#x27;s paradox.</p></div><div class="segment" data-start="307.0" data-end="321.0" id="seg-8"><button class="cue" type="button" data-seek="307.0" title="Go to the original passage" aria-label="Go to the original passage 05:07">05:07</button><p>Where do the weights come from? Multiply each test&#x27;s pass rate by the share of students who took it, then add the two products.</p></div><div class="segment" data-start="340.0" data-end="354.0" id="seg-9"><button class="cue" type="button" data-seek="340.0" title="Go to the original passage" aria-label="Go to the original passage 05:40">05:40</button><p>In group A, 100 of the 110 students took the advanced test. Its lower pass rate carries more weight in A&#x27;s overall result.</p></div><div class="segment" data-start="381.0" data-end="398.0" id="seg-10"><button class="cue" type="button" data-seek="381.0" title="Go to the original passage" aria-label="Go to the original passage 06:21">06:21</button><p>In group B, 100 of the 110 students took the basic test. The two groups use different weights.</p></div><div class="segment" data-start="427.0" data-end="445.0" id="seg-11"><button class="cue" type="button" data-seek="427.0" title="Go to the original passage" aria-label="Go to the original passage 07:07">07:07</button><p>Check the totals. For A we get 9 plus 30, or 39 passes. For B we get 80 plus 2, or 82. Both tables agree.</p></div><div class="segment" data-start="478.0" data-end="491.0" id="seg-12"><button class="cue" type="button" data-seek="478.0" title="Go to the original passage" aria-label="Go to the original passage 07:58">07:58</button><p>What if we gave both groups the same mix of tests? We&#x27;d use the same weights.</p></div><div class="segment" data-start="512.0" data-end="529.0" id="seg-13"><button class="cue" type="button" data-seek="512.0" title="Go to the original passage" aria-label="Go to the original passage 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div><div class="segment" data-start="560.0" data-end="577.0" id="seg-14"><button class="cue" type="button" data-seek="560.0" title="Go to the original passage" aria-label="Go to the original passage 09:20">09:20</button><p>The right weights depend on the population you want to describe.</p></div><div class="segment" data-start="602.0" data-end="618.0" id="seg-15"><button class="cue" type="button" data-seek="602.0" title="Go to the original passage" aria-label="Go to the original passage 10:02">10:02</button><p>We can&#x27;t infer cause from these numbers alone. Prior knowledge and the students&#x27; own choices could affect the results.</p></div><div class="segment" data-start="632.0" data-end="646.0" id="seg-16"><button class="cue" type="button" data-seek="632.0" title="Go to the original passage" aria-label="Go to the original passage 10:32">10:32</button><p>Next time you compare two percentages, check the denominators, look at the groups and ask who the result should apply to.</p></div></div>
     </div>
-    <div id="quiz" class="panel"><div class="mastery"><b id="progress"></b><progress value="0" max="2" aria-label="自测掌握进度"></progress></div><article class="quiz-card"><h3><span>01</span>补全原句　The basic test first. In group A, ____ out of 10 students passed. In group B, 80 out of 100 passed.</h3><details><summary>查看参考答案</summary><p>9</p><div class="point"><button class="cue" type="button" data-seek="142.0" title="定位原句" aria-label="定位原句 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div></details><label><input type="checkbox" data-card="1"> 我已掌握</label></article><article class="quiz-card"><h3><span>02</span>补全原句　Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is ____ and B&#x27;s is 50%.</h3><details><summary>查看参考答案</summary><p>60%</p><div class="point"><button class="cue" type="button" data-seek="512.0" title="定位原句" aria-label="定位原句 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div></details><label><input type="checkbox" data-card="2"> 我已掌握</label></article></div>
-    <footer>Pipeline Digest 2.0.0 · 字幕 · import</footer>
+    <div id="quiz" class="panel"><div class="mastery"><b id="progress"></b><progress value="0" max="2" aria-label="Quiz progress"></progress></div><article class="quiz-card"><h3><span>01</span>Fill in the blank. The basic test first. In group A, ____ out of 10 students passed. In group B, 80 out of 100 passed.</h3><details><summary>Show answer</summary><p>9</p><div class="point"><button class="cue" type="button" data-seek="142.0" title="Go to the original passage" aria-label="Go to the original passage 02:22">02:22</button><p>The basic test first. In group A, 9 out of 10 students passed. In group B, 80 out of 100 passed.</p></div></details><label><input type="checkbox" data-card="1"> Got it</label></article><article class="quiz-card"><h3><span>02</span>Fill in the blank. Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is ____ and B&#x27;s is 50%.</h3><details><summary>Show answer</summary><p>60%</p><div class="point"><button class="cue" type="button" data-seek="512.0" title="Go to the original passage" aria-label="Go to the original passage 08:32">08:32</button><p>Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.</p></div></details><label><input type="checkbox" data-card="2"> Got it</label></article></div>
+    <div id="saved" class="panel" hidden>
+      <div class="results">
+        <span id="empty-saved">Use a bookmark in the transcript to save a passage and its timestamp here.</span>
+        <span id="storage-hint" data-warning="Storage is unavailable. Export your review sheet before closing this page." hidden>Bookmarks stay in this browser. Export a text copy to keep them.</span>
+        <button id="export-saved" type="button" hidden>Export review sheet</button>
+      </div>
+      <div id="saved-list"></div>
+    </div>
+    <footer>Pipeline Digest 2.1.0</footer>
   </main>
 </div>
+<template id="pin"><button type="button" class="pin" data-save="Save passage" data-remove="Remove from saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg></button></template>
 <template id="markdown"># Simpson&#x27;s paradox
 
-导入字幕 · 10:46 · 本地原文摘录
+Fictional statistics lecture · Selected passages · 10:46 · Local excerpts
 
 ## 00:00　The basic test first
 
@@ -238,18 +269,21 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 
 - [08:32] Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is 60% and B&#x27;s is 50%.
 
-## 自测
+## Quiz
 
-- [ ] 补全原句 The basic test first. In group A, \_\_\_\_ out of 10 students passed. In group B, 80 out of 100 passed.
-  - 参考答案　9
-- [ ] 补全原句 Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is \_\_\_\_ and B&#x27;s is 50%.
-  - 参考答案　60%
+- [ ] Fill in the blank. The basic test first. In group A, \_\_\_\_ out of 10 students passed. In group B, 80 out of 100 passed.
+  - Answer　9
+- [ ] Fill in the blank. Try equal weights. If half the students in each group take the basic test and half take the advanced test, A&#x27;s pass rate is \_\_\_\_ and B&#x27;s is 50%.
+  - Answer　60%
 </template>
 <script>(() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
   const all = s => Array.from(document.querySelectorAll(s));
   const root = document.documentElement;
+  const english = root.lang === 'en';
+  const back = $('#return');
+  let contextRow = null;
   const tabs = all('[data-tab]');
   const panels = all('.panel');
   const cards = all('[data-card]');
@@ -268,6 +302,66 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   let searchTimer;
   function read(k) { try { return localStorage.getItem(k); } catch { return null; } }
   function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  // Store only indices. A different transcript must never share the same bookmarks.
+  const pinKey = 'digest.saved.' + $('#lines').dataset.source;
+  const saved = new Set();
+  try {
+    const indices = JSON.parse(read(pinKey));
+    if (Array.isArray(indices)) indices.forEach(i => {
+      if (Number.isInteger(i) && rows[i]) saved.add(i);
+    });
+  } catch {}
+  const ordered = () => Array.from(saved).sort((a,b) => a-b);
+  const stamp = row => $('.cue', row.el).textContent;
+  function labelPin(row, on) {
+    const pin = $('.pin', row.el);
+    pin.setAttribute('aria-pressed', String(on));
+    pin.title = on ? pin.dataset.remove : pin.dataset.save;
+    pin.setAttribute('aria-label', pin.title + ' ' + stamp(row));
+  }
+  const pinTemplate = $('#pin').content.firstElementChild;
+  rows.forEach((row, i) => {
+    const pin = pinTemplate.cloneNode(true);
+    pin.dataset.index = i;
+    row.el.append(pin);
+    labelPin(row, saved.has(i));
+  });
+  function savedPanel() {
+    $('#empty-saved').hidden = saved.size > 0;
+    $('#storage-hint').hidden = $('#export-saved').hidden = !saved.size;
+    const group = document.createDocumentFragment();
+    for (const i of ordered()) {
+      const row = rows[i];
+      const item = document.createElement('div');
+      item.className = 'point saved-row';
+      const p = document.createElement('p');
+      p.textContent = row.text;
+      const cue = $('.cue', row.el).cloneNode(true);
+      cue.dataset.index = i;
+      item.append(cue, p, $('.pin', row.el).cloneNode(true));
+      group.append(item);
+    }
+    $('#saved-list').replaceChildren(group);
+  }
+  document.addEventListener('click', event => {
+    const pin = event.target.closest('button.pin');
+    if (!pin) return;
+    const i = Number(pin.dataset.index);
+    const position = panel === 'saved' ? ordered().indexOf(i) : -1;
+    if (saved.has(i)) saved.delete(i);
+    else saved.add(i);
+    labelPin(rows[i], saved.has(i));
+    const data = JSON.stringify(ordered());
+    save(pinKey, data);
+    if (read(pinKey) !== data) $('#storage-hint').textContent = $('#storage-hint').dataset.warning;
+    $('#saved-count').textContent = saved.size;
+    if (panel === 'saved') {
+      savedPanel();
+      const remaining = all('#saved-list .pin');
+      (remaining[Math.min(position, remaining.length - 1)] || $('[data-tab="saved"]')).focus();
+    }
+  });
+  $('#saved-count').textContent = saved.size;
   function setTheme(theme) {
     root.dataset.theme = theme;
     $('#theme use').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
@@ -310,13 +404,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   }
   function show(next, top = true) {
     panel = next;
+    if (next === 'saved') savedPanel();
     panels.forEach(el => { el.hidden = el.id !== next; });
     tabs.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.tab === next)));
     if (top) window.scrollTo(0, 0);
     menu(false);
     progress();
   }
-  function filter() {
+  function filter(context = null) {
+    contextRow = context;
+    back.hidden = !context;
+    measure();
     const term = input.value.trim();
     const escaped = term.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
     const pattern = term ? new RegExp(escaped, 'ig') : null;
@@ -325,7 +423,8 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
       const {p, text} = row;
       const matches = pattern ? Array.from(text.matchAll(pattern)) : [];
       const visible = !pattern || matches.length > 0;
-      row.el.hidden = !visible;
+      row.el.hidden = !visible && !context;
+      if (!visible && p.firstElementChild) p.textContent = text;
       if (!visible) continue;
       found++;
       if (matches.length) {
@@ -341,13 +440,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
         p.replaceChildren(fragment);
       } else if (p.firstElementChild) p.textContent = text;
     }
-    $('#results').textContent = term ? (found ? '找到 ' + found + ' 条相关原文' : '没有找到匹配的原文，请换个关键词。') :
-      '共 ' + rows.length + ' 条原文' + (audio ? '，点击时间回听。' : '，点击时间定位。');
+    const hint = english ? 'Select a timestamp for context' + (audio ? ' and playback.' : '.') :
+      '点击时间查看上下文' + (audio ? '并回听。' : '。');
+    const hits = english ? found + (found === 1 ? ' match' : ' matches') : '找到 ' + found + ' 条相关原文';
+    const empty = english ? 'No matches. Try another keyword.' : '没有找到匹配的原文，请换个关键词。';
+    const total = english ? rows.length + (rows.length === 1 ? ' passage' : ' passages') : '共 ' + rows.length + ' 条原文';
+    $('#results').textContent = term && !found ? empty : (term ? hits : total) + ' · ' + hint;
     $('#reset').hidden = !term;
   }
   function clearFilter() {
     clearTimeout(searchTimer);
-    if (input.value || !$('#reset').hidden) {
+    if (input.value || !$('#reset').hidden || contextRow) {
       input.value = '';
       filter();
     }
@@ -366,8 +469,17 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   input.onfocus = () => { previousTab = panel; menu(false); };
   input.oninput = () => {
     clearTimeout(searchTimer);
+    back.hidden = true;
+    contextRow = null;
     show('text');
     searchTimer = setTimeout(filter, 90);
+  };
+  back.onclick = () => {
+    const selected = contextRow;
+    if (!selected) return;
+    filter();
+    highlight(Number(selected.id.slice(4)), true);
+    $('.cue', selected).focus({preventScroll:true});
   };
   $('#reset').onclick = () => { clearFilter(); input.focus(); };
   document.addEventListener('keydown', event => {
@@ -405,24 +517,29 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
     const time = Number(cue.dataset.seek);
     if (panel !== 'text') { clearFilter(); show('text', false); }
     const row = cue.closest('.segment');
-    highlight(row ? Number(row.id.slice(4)) : locate(time), true);
+    if (row && input.value.trim() && !contextRow) {
+      clearTimeout(searchTimer);
+      filter(row);
+    }
+    const index = row ? Number(row.id.slice(4)) : (cue.dataset.index ? Number(cue.dataset.index) : locate(time));
+    highlight(index, true);
     if (audio) {
       audio.currentTime = time;
-      audio.play().catch(() => { $('#results').textContent = '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
+      audio.play().catch(() => { $('#results').textContent = english ? 'Check that the audio is in the same folder or try another browser.' : '无法播放，请确认音轨和网页在同一目录，或使用其他浏览器。'; });
     }
   });
   if (audio) {
     $('#speed').onchange = e => { audio.playbackRate = Number(e.target.value); };
     audio.ontimeupdate = () => {
       const i = locate(audio.currentTime);
-      if (i !== active && panel === 'text' && !input.value && !audio.paused) {
+      if (i !== active && panel === 'text' && (!input.value.trim() || contextRow) && !audio.paused) {
         highlight(i, $('#follow').checked);
       }
     };
   }
   function mastery() {
     const count = cards.filter(c => c.checked).length;
-    $('#progress').textContent = '已掌握 ' + count + ' / ' + cards.length;
+    $('#progress').textContent = (english ? 'Mastered ' : '已掌握 ') + count + ' / ' + cards.length;
     $('progress').value = count;
   }
   cards.forEach(card => {
@@ -431,14 +548,19 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
     card.onchange = () => { save(id, card.checked ? '1' : '0'); mastery(); };
   });
   if (cards.length) mastery();
-  $('#download').onclick = () => {
-    const blob = new Blob([$('#markdown').content.textContent], {type:'text/markdown;charset=utf-8'});
+  function download(name, text, type) {
+    const blob = new Blob([text], {type:type + ';charset=utf-8'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'summary.md';
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     menu(false);
+  }
+  $('#download').onclick = () => download('summary.md', $('#markdown').content.textContent, 'text/markdown');
+  $('#export-saved').onclick = () => {
+    const lines = ordered().map(i => '[' + stamp(rows[i]) + '] ' + rows[i].text);
+    download('review.txt', $('h1').textContent + '\n\n' + lines.join('\n\n') + '\n', 'text/plain');
   };
   $('#print').onclick = () => window.print();
   let closed = [];

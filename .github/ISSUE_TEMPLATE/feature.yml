@@ -1,18 +1,24 @@
-name: 建议改进
-description: 描述你希望改善的使用场景。
-title: "[建议] "
+name: Suggest a change · 建议改进
+description: Describe one task you want to make easier. 说说你希望简化的一个操作。
+title: "[Idea] "
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Use fictional examples. Leave out course materials, personal information and credentials.
+
+        **此建议会公开。** 请使用虚构示例，勿提供真实课程材料、个人信息或凭据。
   - type: textarea
     id: workflow
     attributes:
-      label: 希望解决什么问题
-      description: 请描述目前的操作和不便，避免提供真实课程内容或访问凭据。
+      label: What are you trying to do? · 希望解决什么问题
+      description: Walk us through the step that gets in your way. 请描述目前的操作和不便。
     validations:
       required: true
   - type: textarea
     id: expectation
     attributes:
-      label: 期望的使用方式
-      description: 可以用虚构的输入、输出或界面操作举例。
+      label: What would help? · 期望的使用方式
+      description: Give a small example of the input, output or interaction you would like. 可举例说明理想的输入、输出或界面操作。
     validations:
       required: true
