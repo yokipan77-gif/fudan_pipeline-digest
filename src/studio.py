@@ -43,6 +43,7 @@ class Preferences:
     """Optional per-window choices. Never save credentials or write a config file."""
 
     language: str = ""
+    output_language: str = ""
     words: str = ""
     precise: bool = False
     limit: int | None = None
@@ -54,6 +55,7 @@ class Preferences:
             raise DigestError("批量上限应为正整数。")
         return cfg.override(
             whisper_language=self.language or None,
+            output_language=self.output_language or None,
             whisper_hotwords=self.words or None,
             word_timestamps=self.precise or None,
             local_model=self.local_model or None,
@@ -297,7 +299,8 @@ class Studio:
         fields = {}
         for i, (name, title, value) in enumerate(
             (
-                ("language", "语种（zh / en / auto）", current.language),
+                ("language", "语音识别（zh / en / auto）", current.language),
+                ("output_language", "笔记语言（zh / en）", current.output_language),
                 ("words", "课程术语（逗号分隔）", current.words),
                 ("limit", "批量处理前几项", current.limit or ""),
                 ("local_model", "本机聊天模型", current.local_model),
@@ -311,10 +314,10 @@ class Studio:
             fields[name] = field
         precise = tk.BooleanVar(win, current.precise)
         ttk.Checkbutton(form, text="启用词级对齐，细化字幕时间（更慢）", variable=precise).grid(
-            row=5, column=0, columnspan=2, sticky="w", pady=10
+            row=6, column=0, columnspan=2, sticky="w", pady=10
         )
         ttk.Label(form, text="留空沿用配置。批量上限留空将处理全部。仅在本窗口有效。").grid(
-            row=6, column=0, columnspan=2, sticky="w", pady=(0, 16)
+            row=7, column=0, columnspan=2, sticky="w", pady=(0, 16)
         )
 
         def apply():
@@ -334,7 +337,7 @@ class Studio:
             self.refresh()
             win.destroy()
 
-        ttk.Button(form, text="应用", command=apply).grid(row=7, column=1, sticky="e")
+        ttk.Button(form, text="应用", command=apply).grid(row=8, column=1, sticky="e")
         win.bind("<Escape>", lambda e: win.destroy())
         win.bind("<Return>", lambda e: apply())
         win.grab_set()
@@ -391,7 +394,9 @@ class Studio:
                     argv.extend(["--limit", str(self.preferences.limit)])
             args = pipeline.parse_args(argv)
             cfg = pipeline.configured(args)
-            if not (args.demo or args.migrate or args.render or args.library):
+            if args.demo or args.library:
+                cfg = cfg.override(output_language=self.preferences.output_language or None)
+            elif not (args.migrate or args.render):
                 cfg = self.preferences.apply(cfg)
                 if not args.doctor and cfg["mode"] == "ai":
                     from tkinter.simpledialog import askstring

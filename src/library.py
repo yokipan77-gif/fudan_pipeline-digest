@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from .common import DigestError, fingerprint, log, read_json, timestamp, write_text
 from .jobs import job_lock
+from .labels import Labels
 from .render_html import ASSETS, report_key
 from .transcript import load_transcript
 
@@ -47,7 +48,7 @@ def _lesson(directory: Path) -> dict:
         }
 
 
-def build_library(directory: Path) -> tuple[Path, int]:
+def build_library(directory: Path, language: str = "zh") -> tuple[Path, int]:
     root = directory.expanduser().resolve()
     if not root.is_dir():
         raise DigestError("请选择包含多份单节笔记的上级目录。")
@@ -79,6 +80,7 @@ def build_library(directory: Path) -> tuple[Path, int]:
         if not lessons:
             raise DigestError("没有可索引的单节报告。请选择包含多个新版笔记目录的那一级文件夹。")
         raw = json.dumps(lessons, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        t = Labels(language)
         template = Template((ASSETS / "library.html").read_text(encoding="utf-8"))
         write_text(
             target,
@@ -86,8 +88,17 @@ def build_library(directory: Path) -> tuple[Path, int]:
                 marker=_MARKER,
                 icons=(ASSETS / "icons.svg").read_text(encoding="utf-8"),
                 data=raw,
-                total=len(lessons),
-                segments=sum(len(item["rows"]) for item in lessons),
+                lang=t.lang,
+                heading=t("跨课检索"),
+                placeholder=t("搜索所有课程的标题和逐字稿"),
+                search_label=t("检索课程"),
+                no_script=t("请在启用 JavaScript 的浏览器中打开本地索引。"),
+                more=t("显示前 3 条，打开本节可搜索全部原文。"),
+                empty=t("没有匹配的内容，请换个关键词。"),
+                hint=t("输入关键词，点击原句打开对应节次和时间。"),
+                privacy=t("此文件包含完整逐字稿，请保存在本机。"),
+                total=t.lessons(len(lessons)),
+                segments=t.segments(sum(len(item["rows"]) for item in lessons)),
                 name=html.escape(root.name),
             ),
         )

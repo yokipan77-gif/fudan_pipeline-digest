@@ -120,6 +120,12 @@ def course_root(cfg: Config, course: str) -> Path:
     )
 
 
+_COURSES = {
+    "zh": {"subtitle": "导入字幕", "file": "本地音视频", "url": "在线音视频"},
+    "en": {"subtitle": "Imported captions", "file": "Local recording", "url": "Online recording"},
+}
+
+
 class Runner:
     def __init__(
         self, cfg: Config, options: Options, browser: Callable[[], icourse_api.ICourse] | None = None
@@ -146,10 +152,10 @@ class Runner:
                     meta = self.get_browser().metadata(source.course, source.sub)
             else:
                 meta = {
-                    "sub_title": source.name,
-                    "course_title": {"subtitle": "导入字幕", "file": "本地音视频", "url": "在线音视频"}[
-                        source.kind
-                    ],
+                    "sub_title": "Online recording"
+                    if source.kind == "url" and self.cfg["output_language"] == "en"
+                    else source.name,
+                    "course_title": _COURSES[self.cfg["output_language"]][source.kind],
                 }
             if self.options.title:
                 meta["sub_title"] = self.options.title
@@ -251,6 +257,12 @@ class Runner:
                 or cached(directory / "summary.json").get("meta")
                 or {"sub_title": directory.name}
             )
+            kind = state.get("kind")
+            if kind in _COURSES["zh"] and meta.get("course_title") in (
+                c[kind] for c in _COURSES.values()
+            ):
+                meta["course_title"] = _COURSES[self.cfg["output_language"]][kind]
+                write_json(directory / "meta.json", meta)
             # A replaced audio track invalidates the old transcript even if the
             # new ASR was interrupted before the final transcript was committed.
             awaiting_asr = bool(state.get("audio")) and not state.get("transcript")
@@ -273,8 +285,27 @@ def render(directory: Path) -> Path:
     )
 
 
-def demo(root: Path) -> Path:
+def demo(root: Path, language: str = "zh") -> Path:
     sample = Path(__file__).with_name("sample")
+    if language == "en":
+        directory = root / "demo-en"
+        with job_lock(directory):
+            state = directory / "state.json"
+            if cached(state).get("kind") != "demo-en" and any(
+                p.name != ".digest.lock" for p in directory.iterdir()
+            ):
+                raise DigestError("demo-en 目录里已有其他文件，请换一个 --output-dir。")
+            write_json(state, {"kind": "demo-en"})
+            meta = {
+                "sub_title": "Simpson's paradox",
+                "course_title": "Fictional statistics lecture · Selected passages",
+            }
+            write_json(directory / "meta.json", meta)
+            export_transcript(load_transcript(sample / "simpsons-paradox.en.json"), directory)
+            summarize.summarize_transcript(
+                directory / "transcript.json", cfg=Config({"output_language": "en"}), meta=meta
+            )
+            return render(directory)
     directory = root / "demo"
     with job_lock(directory):
         if (directory / "summary.json").exists() and cached(directory / "summary.json").get(

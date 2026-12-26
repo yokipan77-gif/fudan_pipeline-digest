@@ -100,7 +100,26 @@ details{margin:14px 0 0;color:var(--body)}
 summary{font-size:14px;color:var(--accent);font-weight:570}
 .results{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px}
 .results button{color:var(--accent);flex:none}
-.segment{padding:13px 10px;border-radius:9px}
+#return{font-size:14px;font-weight:600;color:var(--accent);padding:6px 0}
+#return:hover,.results button:hover{text-decoration:underline}
+:lang(en) .notice{font-size:14px;line-height:1.55}
+:lang(en) .tabs{gap:clamp(10px,3.5vw,30px)}
+@media(max-width:400px){
+  :lang(en) .tabs button{font-size:14px;gap:4px}
+  :lang(en) .tabs span{padding:1px 4px}
+}
+.segment,.saved-row{padding:12px 8px;border-radius:9px;grid-template-columns:80px minmax(0,1fr) 32px}
+.pin{width:32px;height:32px;display:grid;place-items:center;align-self:start;color:var(--soft);border-radius:8px}
+.pin:hover{background:var(--line)}
+.pin[aria-pressed=true]{color:var(--accent)}
+.pin[aria-pressed=true] svg{fill:currentColor}
+.saved-row{border-bottom:1px solid var(--line);border-radius:0}
+#saved .results{flex-wrap:wrap}
+#export-saved{font-weight:600}
+@media(max-width:520px){
+  :lang(en) .tabs button:not([data-tab=saved]) span{display:none}
+  :lang(en) .tabs{justify-content:space-between;gap:4px}
+}
 .segment:hover{background:var(--tint-2)}
 .segment.current{background:var(--tint)}
 mark{background:var(--hl);color:#262416;border-radius:3px}
@@ -138,7 +157,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
   dd{margin-top:5px}
   .heading{margin:25px 0 8px;font-size:18px}
   .point,.segment{grid-template-columns:74px 1fr;gap:6px}
-  .segment{padding:11px 4px}
+  .segment,.saved-row{grid-template-columns:72px minmax(0,1fr) 32px;padding:11px 0;gap:4px}
   .cue{font-size:11px;padding:5px}
   .player{gap:5px}
   .player label{display:none}
@@ -147,7 +166,7 @@ footer{font-size:12px;color:var(--soft);margin-top:42px}
 @media print{
   :root,:root[data-theme=dark]{--paper:white;--card:white;--ink:black;--body:#222;--line:#ddd;--accent:#16463d;--soft:#444;--tint:#f2f4f2;color-scheme:light}
   body{font-size:10pt}
-  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop{display:none!important}
+  header,aside,.bar,.results,.mastery,.quiz-card label,#backdrop,.pin{display:none!important}
   .layout,main{display:block;width:100%;max-width:none}
   .hero{padding:0 0 15px}
   .lead,.quiz-card,.point,.segment,dl>div{break-inside:avoid}

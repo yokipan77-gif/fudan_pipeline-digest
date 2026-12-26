@@ -1,5 +1,16 @@
 # 版本记录
 
+## [2.1.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.1.0) · 2026-12-26
+
+[English guide](docs/README.en.md) · [54-second tour](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/pipeline-digest-54s.mp4) · [Try the lesson](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/download/v2.1.0/simpsons-paradox.en.html)
+
+- 新增 `--output-language en` 与桌面笔记语言选项。英文示例、报告、Markdown、自测、AI 提示词、批处理索引和跨课检索使用英文。`--language` 继续控制语音识别，默认行为保持中文。
+- 点击搜索结果的时间展开上下文，保留关键词并可返回匹配列表。跟读播放时会继续高亮相邻原句。
+- 在原句旁添加书签，导出按时间排列的 `review.txt`。收藏仅使用浏览器本地存储，存储受限时可在当前页面临时使用并导出。
+- 发布英文提取示例、[本机 Qwen3 4B 输出](docs/showcase/qwen3-4b.en.md)和[四段演示](docs/DEMOS.md)。新增[双语试用反馈](https://github.com/yokipan77-gif/fudan_pipeline-digest/issues/new?template=trial.yml)及[维护者手动统计](docs/ENGAGEMENT.md)，不在复习页内收集使用数据。
+
+旧笔记可运行 `python -m src.pipeline --render "单节目录"` 更新页面功能。更改生成语言需要用 `--resume` 并指定原总结模式。[语言设置](USAGE.md#分开设置录音和笔记语言)
+
 ## [2.0.0](https://github.com/yokipan77-gif/fudan_pipeline-digest/releases/tag/v2.0.0) · 2026-12-24
 
 ### 给 v1 用户

@@ -1,0 +1,53 @@
+name: Share a trial · 试用反馈
+description: Tell us what worked or where you stopped. 分享一个有用的步骤或卡住的地方。
+title: "[Trial] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** A sentence in either language is enough. Leave out names, real course materials, reports, URLs, logs and credentials.
+
+        **此反馈会公开。** 中文或英文写一句就好。请勿附上姓名、真实课程材料、报告、链接、日志或凭据。
+  - type: dropdown
+    id: task
+    attributes:
+      label: What did you try? · 试了哪一步
+      options:
+        - Download or open the demo · 下载或打开示例
+        - Find a passage and read its context · 查找原句和上下文
+        - Save a passage or export a review sheet · 收藏原句或导出复习单
+        - Review a quiz answer · 自测并核对答案
+        - Process a recording or captions · 处理录音、视频或字幕
+        - Check a local AI note against the source · 核对本机 AI 笔记的出处
+        - Search across lectures · 跨课检索
+        - Something else · 其他
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: Did you finish? What helped or got in the way? · 完成了吗？哪一步顺手或遇到困难？
+      description: If you timed the task, you can include a rough duration. 如果计了时，也可以写下大致用时。
+      placeholder: I found 08:32 but missed the link back to the matches. 我找到了 08:32，但没注意到返回搜索结果的入口。
+    validations:
+      required: true
+  - type: dropdown
+    id: reuse
+    attributes:
+      label: Would you use it again? · 是否愿意再次使用
+      options:
+        - I would · 愿意
+        - Unsure · 不确定
+        - Unlikely · 暂时不会
+  - type: dropdown
+    id: source
+    attributes:
+      label: How did you find the project? · 从哪里了解到项目
+      options:
+        - A study group or academic community · 学习小组或学术社区
+        - A Python community · Python 社区
+        - An AI or ML community · AI 或机器学习社区
+        - An open source community · 开源社区
+        - GitHub or web search · GitHub 或网页搜索
+        - A friend or colleague · 朋友或同事
+        - Another channel · 其他渠道

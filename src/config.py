@@ -20,6 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "whisper_compute_type": "auto",
     "whisper_batch_size": 8,
     "whisper_language": "zh",
+    "output_language": "zh",
     "whisper_hotwords": "",
     "word_timestamps": False,
     "whisper_block_seconds": 600,
@@ -65,6 +66,7 @@ class Config:
                     raise DigestError(f"{name} 必须是 {low} 到 {high} 之间的整数。")
         for name, options in {
             "mode": ("extractive", "local", "ai", "transcript"),
+            "output_language": ("zh", "en"),
             "whisper_device": ("cuda", "cpu", "auto"),
             "browser": ("chrome", "msedge", "chromium"),
         }.items():
